@@ -143,7 +143,10 @@ export default function Navbar() {
                                                     <Link
                                                         key={n.id}
                                                         href={dest || '#'}
-                                                        onClick={() => setShowNotifications(false)}
+                                                        onClick={() => {
+                                                            setShowNotifications(false);
+                                                            closeMenu();
+                                                        }}
                                                         className={`${styles.notificationItem} ${!n.leida ? styles.unreadLine : ''}`}
                                                     >
                                                         {tipo === 'GALLERY_PROMO' && (

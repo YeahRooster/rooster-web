@@ -155,6 +155,9 @@
 .notificationItem p {
     margin: 0;
     color: white;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    line-height: 1.4;
 }
 
 .notificationItem span {
@@ -292,10 +295,12 @@
         background-color: var(--rooster-blue);
         width: 100%;
         height: calc(100vh - 70px);
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
         text-align: center;
         transition: 0.3s ease;
-        gap: 2rem;
-        padding: 2rem;
+        gap: 1.25rem;
+        padding: 1.5rem 1.5rem 3rem 1.5rem;
         border-top: 1px solid rgba(255, 255, 255, 0.1);
         list-style: none;
         z-index: 999;
@@ -309,13 +314,31 @@
         flex-direction: column;
         border-left: none;
         border-top: 1px solid rgba(255, 255, 255, 0.1);
-        padding-top: 2rem;
+        padding-left: 0;
+        padding-top: 1.25rem;
         text-align: center;
-        margin-top: 1rem;
+        margin-top: 0.5rem;
     }
 
     .userInfo {
         text-align: center;
         margin-bottom: 1rem;
+        margin-right: 0;
+    }
+
+    .notificationDropdown {
+        position: fixed;
+        top: 80px;
+        left: 50%;
+        right: auto;
+        transform: translateX(-50%);
+        width: calc(100vw - 2rem);
+        max-width: 380px;
+        z-index: 1002;
+        text-align: left;
+    }
+
+    .notificationList {
+        max-height: 55vh;
     }
 }
