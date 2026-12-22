@@ -19,14 +19,15 @@ export default function HomeWorkshopsCarousel() {
                 const uniqueMap = new Map();
                 list.forEach((w) => {
                     if (w.activo === false) return;
-                    const baseTitle = (w.titulo || w.nombre || '').split('-')[0].trim();
+                    const rawTitle = w.title || w.titulo || w.nombre || '';
+                    const baseTitle = rawTitle.split('-')[0].trim();
                     if (!baseTitle) return;
                     if (!uniqueMap.has(baseTitle)) {
                         uniqueMap.set(baseTitle, {
                             id: w.id,
                             titulo: baseTitle,
-                            descripcion: w.descripcion || '',
-                            imagen: w.imagen_url || w.imagen || '/images/poster-dibujo-final.png'
+                            descripcion: w.description || w.descripcion || '',
+                            imagen: w.image || w.imagen_url || w.imagen || '/images/poster-dibujo-final.png'
                         });
                     }
                 });
