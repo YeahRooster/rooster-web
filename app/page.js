@@ -2,6 +2,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import styles from './page.module.css';
 import GalleryMarquee from '@/components/GalleryMarquee';
+import HomeWorkshopsCarousel from '@/components/HomeWorkshopsCarousel';
 
 export default function Home() {
   return (
@@ -60,9 +61,11 @@ export default function Home() {
       {/* Tecnología + Arte: RoosterDraw & Herramientas */}
       <section className={styles.section} style={{ backgroundColor: '#0b1626', borderTop: '1px solid rgba(255,255,255,0.06)', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
         <div className="container">
-          <h2 className={styles.sectionTitle} style={{ color: 'var(--rooster-yellow)', textAlign: 'center' }}>
-            TECNOLOGÍA + ARTE
-          </h2>
+          <div style={{ textAlign: 'center' }}>
+            <h2 className={styles.sectionTitle} style={{ color: 'var(--rooster-yellow)' }}>
+              TECNOLOGÍA + ARTE
+            </h2>
+          </div>
           <p style={{ textAlign: 'center', color: '#cbd5e1', maxWidth: '680px', margin: '0 auto 2.5rem auto', fontSize: '1.05rem', lineHeight: '1.6' }}>
             Somos una de las pocas escuelas de arte que desarrolla sus propias herramientas digitales para acompañar tu aprendizaje dentro y fuera del aula.
           </p>
@@ -158,52 +161,16 @@ export default function Home() {
       {/* Nuestros Talleres (Protagonismo a todas las disciplinas) */}
       <section className={styles.section} style={{ backgroundColor: 'var(--rooster-blue)' }}>
         <div className="container">
-          <h2 className={styles.sectionTitle} style={{ color: 'var(--rooster-yellow)', textAlign: 'center' }}>
-            NUESTROS TALLERES
-          </h2>
+          <div style={{ textAlign: 'center' }}>
+            <h2 className={styles.sectionTitle} style={{ color: 'var(--rooster-yellow)' }}>
+              NUESTROS TALLERES
+            </h2>
+          </div>
           <p style={{ textAlign: 'center', color: '#e5e7eb', maxWidth: '660px', margin: '0 auto 2.5rem auto', fontSize: '1.05rem', lineHeight: '1.6' }}>
             El dibujo es nuestro corazón, pero en Rooster podés explorar distintas disciplinas artísticas y creativas para potenciar tu perfil.
           </p>
 
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
-            gap: '1.25rem',
-            maxWidth: '1080px',
-            margin: '0 auto 2.5rem auto'
-          }}>
-            <div style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,213,0,0.2)', borderRadius: '14px', padding: '1.5rem' }}>
-              <div style={{ fontSize: '1.8rem', marginBottom: '0.6rem' }}>✏️</div>
-              <h3 style={{ color: 'var(--rooster-yellow)', fontSize: '1.1rem', marginBottom: '0.5rem' }}>Dibujo, Manga y Cómic</h3>
-              <p style={{ color: '#d1d5db', fontSize: '0.9rem', lineHeight: '1.5', margin: 0 }}>
-                La base de todo. Anatomía, perspectiva, entintado, narrativa gráfica y creación de personajes.
-              </p>
-            </div>
-
-            <div style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '14px', padding: '1.5rem' }}>
-              <div style={{ fontSize: '1.8rem', marginBottom: '0.6rem' }}>🎬</div>
-              <h3 style={{ color: 'var(--rooster-yellow)', fontSize: '1.1rem', marginBottom: '0.5rem' }}>Animación 2D y Guion</h3>
-              <p style={{ color: '#d1d5db', fontSize: '0.9rem', lineHeight: '1.5', margin: 0 }}>
-                Dale vida a tus historias. Desde la escritura de guiones de historieta hasta el movimiento cuadro a cuadro.
-              </p>
-            </div>
-
-            <div style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '14px', padding: '1.5rem' }}>
-              <div style={{ fontSize: '1.8rem', marginBottom: '0.6rem' }}>🏺</div>
-              <h3 style={{ color: 'var(--rooster-yellow)', fontSize: '1.1rem', marginBottom: '0.5rem' }}>Cerámica</h3>
-              <p style={{ color: '#d1d5db', fontSize: '0.9rem', lineHeight: '1.5', margin: 0 }}>
-                Modelado, escultura y trabajo manual para llevar tu creatividad del papel al volumen real.
-              </p>
-            </div>
-
-            <div style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '14px', padding: '1.5rem' }}>
-              <div style={{ fontSize: '1.8rem', marginBottom: '0.6rem' }}>🌍</div>
-              <h3 style={{ color: 'var(--rooster-yellow)', fontSize: '1.1rem', marginBottom: '0.5rem' }}>Idiomas (Inglés e Italiano)</h3>
-              <p style={{ color: '#d1d5db', fontSize: '0.9rem', lineHeight: '1.5', margin: 0 }}>
-                Talleres iniciales y prácticos pensados para complementar tu formación artística y profesional.
-              </p>
-            </div>
-          </div>
+          <HomeWorkshopsCarousel />
 
           <div style={{ textAlign: 'center' }}>
             <Link href="/talleres" className="btn btn-primary" style={{ textDecoration: 'none' }}>
