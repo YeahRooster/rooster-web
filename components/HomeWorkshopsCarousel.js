@@ -11,7 +11,14 @@ export default function HomeWorkshopsCarousel() {
         const fetchWorkshops = async () => {
             try {
                 const res = await fetch('/api/v2/workshops');
-                if (!res.ok) throw new Error('Error cargando talleres');
+                if (!res.ok) {
+                    setWorkshops([
+                        { id: 'dibujo', titulo: 'TALLER DE DIBUJO', descripcion: 'Anatomía, perspectiva, entintado y técnicas profesionales.', imagen: '/images/poster-dibujo-final.png' },
+                        { id: 'manga', titulo: 'TALLER DE MANGA', descripcion: 'Creación de personajes, narrativa y estilo manga.', imagen: '/images/poster-manga-final.png' },
+                        { id: 'guion', titulo: 'TALLER DE GUION DE HISTORIETAS', descripcion: 'El arte de la aventura: estructurar historias y escribir guiones.', imagen: '/images/poster-guion-final.png' }
+                    ]);
+                    return;
+                }
                 const data = await res.json();
                 const list = Array.isArray(data) ? data : (data.workshops || data.data || []);
 
