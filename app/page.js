@@ -130,14 +130,21 @@ export default function Home() {
                     width: '54px',
                     height: '54px',
                     borderRadius: '12px',
-                    background: 'rgba(255, 213, 0, 0.12)',
-                    border: '1px solid rgba(255, 213, 0, 0.35)',
+                    background: 'linear-gradient(135deg, #0d1829, #16263e)',
+                    border: '1px solid rgba(255, 213, 0, 0.4)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    fontSize: '1.6rem'
+                    flexShrink: 0
                   }}>
-                    🛠️
+                    <svg width="30" height="30" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      {/* 3D perspective cube / wireframe */}
+                      <path d="M16 4L26 9.5V20.5L16 26L6 20.5V9.5L16 4Z" stroke="#ffffff" strokeWidth="1.5" strokeLinejoin="round" strokeOpacity="0.85" />
+                      <path d="M16 4V15M16 15L26 9.5M16 15L6 9.5M16 15V26" stroke="#ffffff" strokeWidth="1.2" strokeOpacity="0.45" />
+                      {/* Stylized golden drawing stylus/pencil */}
+                      <path d="M21.5 6.5L25.5 10.5L13.5 22.5L8.5 23.5L9.5 18.5L21.5 6.5Z" fill="#ffd500" fillOpacity="0.2" stroke="#ffd500" strokeWidth="1.8" strokeLinejoin="round" />
+                      <path d="M19 9L23 13" stroke="#ffd500" strokeWidth="1.5" strokeLinecap="round" />
+                    </svg>
                   </div>
                   <div>
                     <span style={{ fontSize: '0.72rem', color: 'var(--rooster-yellow)', fontWeight: 'bold', letterSpacing: '0.5px' }}>EN ESTA WEB</span>
@@ -188,7 +195,7 @@ export default function Home() {
         <div className="container" style={{ textAlign: 'center' }}>
           <h2 className={styles.sectionTitle} style={{ color: 'var(--rooster-yellow)' }}>BENEFICIOS PARA ALUMNOS</h2>
           <p className={styles.benefitsSubtitle}>
-            Al ser parte de Rooster, nuestros alumnos tienen descuentos exclusivos en las mejores librerías de la ciudad. ✨🎨
+            Al ser parte de Rooster, nuestros alumnos tienen descuentos exclusivos en las mejores librerías de la ciudad.
           </p>
           <div className={styles.logoGrid}>
             <div className={styles.logoItem}>
