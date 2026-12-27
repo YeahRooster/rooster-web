@@ -2,10 +2,11 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import styles from './page.module.css';
-import { BarChart, Users, UserCog, Palette, FolderOpen, Image as ImageIcon, DollarSign, TrendingUp, FileText, Award, Calendar, Eye, EyeOff } from 'lucide-react';
+import { BarChart, Users, UserCog, Palette, FolderOpen, Image as ImageIcon, DollarSign, TrendingUp, FileText, Award, Calendar, Eye, EyeOff, Sparkles } from 'lucide-react';
 import WorkshopsTab from './WorkshopsTab';
 import ReportsTab from './ReportsTab';
 import CertificatesTab from './CertificatesTab';
+import SocialMediaTab from './SocialMediaTab';
 
 export default function AdminDashboard() {
     const { user, loading: authLoading } = useAuth();
@@ -914,6 +915,9 @@ export default function AdminDashboard() {
                         <button className={`${styles.tab} ${view === 'challenges' ? styles.tabActive : ''}`} onClick={() => { setView('challenges'); loadChallenges(); loadTalleres(); }}>
                             <Award size={18} style={{marginRight: '8px'}} /> Desafíos
                         </button>
+                        <button className={`${styles.tab} ${view === 'social' ? styles.tabActive : ''}`} onClick={() => setView('social')}>
+                            <Sparkles size={18} style={{marginRight: '8px', color: '#ffd500'}} /> Redes Sociales
+                        </button>
                         <button className={`${styles.tab}`} onClick={() => window.location.href = '/cronograma'}>
                             <Calendar size={18} style={{marginRight: '8px'}} /> Ver Cronograma
                         </button>
@@ -1638,6 +1642,8 @@ export default function AdminDashboard() {
             {view === 'reports' && <ReportsTab />}
 
             {view === 'certificates' && <CertificatesTab />}
+
+            {view === 'social' && <SocialMediaTab />}
 
             {view === 'payments' && (
                 <div className={styles.studentsSection}>
