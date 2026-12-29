@@ -19,55 +19,87 @@ const FORMATS = {
 const THEMES = {
     classic: {
         id: 'classic',
-        name: 'Rooster Clásico',
-        bg1: '#0A192F',
+        name: '🐓 Rooster Clásico',
+        bg1: '#0D213F',
         bg2: '#071120',
         primaryText: '#FFFFFF',
         accentText: '#FFD500',
-        waves: true,
+        patternColor: 'rgba(59, 130, 246, 0.18)',
+        accentLineColor: 'rgba(255, 213, 0, 0.42)',
+        defaultDesign: 'waves',
         tornFooter: false
     },
     royal: {
         id: 'royal',
-        name: 'Azul Intenso',
-        bg1: '#0B245B',
+        name: '🔷 Azul Intenso',
+        bg1: '#0E2D6E',
         bg2: '#050F2A',
         primaryText: '#FFFFFF',
         accentText: '#FFEE00',
-        waves: true,
+        patternColor: 'rgba(96, 165, 250, 0.22)',
+        accentLineColor: 'rgba(255, 238, 0, 0.45)',
+        defaultDesign: 'strokes',
         tornFooter: false
     },
     ceramic: {
         id: 'ceramic',
-        name: 'Cerámica / Estudio Oscuro',
-        bg1: '#141312',
-        bg2: '#070707',
+        name: '🏺 Cerámica Oscuro',
+        bg1: '#1A1715',
+        bg2: '#080707',
         primaryText: '#FFFFFF',
         accentText: '#FFD500',
-        waves: false,
+        patternColor: 'rgba(180, 118, 74, 0.22)',
+        accentLineColor: 'rgba(255, 213, 0, 0.38)',
+        defaultDesign: 'frame',
+        tornFooter: false
+    },
+    ceramic_clay: {
+        id: 'ceramic_clay',
+        name: '🏺 Cerámica Terracota',
+        bg1: '#3B2316',
+        bg2: '#170D08',
+        primaryText: '#FFF8F0',
+        accentText: '#FFD500',
+        patternColor: 'rgba(226, 155, 105, 0.20)',
+        accentLineColor: 'rgba(255, 213, 0, 0.42)',
+        defaultDesign: 'sketch',
         tornFooter: false
     },
     editorial: {
         id: 'editorial',
-        name: 'Foto + Papel Rasgado',
+        name: '🖼️ Foto + Papel Rasgado',
         bg1: '#0B2149',
         bg2: '#07142E',
         primaryText: '#FFE600',
         accentText: '#FFFFFF',
-        waves: true,
+        patternColor: 'rgba(59, 130, 246, 0.18)',
+        accentLineColor: 'rgba(255, 213, 0, 0.40)',
+        defaultDesign: 'waves',
         tornFooter: true
     },
     yellow: {
         id: 'yellow',
-        name: 'Impacto Amarillo',
+        name: '⚡ Impacto Amarillo',
         bg1: '#FFD500',
-        bg2: '#E5BE00',
+        bg2: '#E2B800',
         primaryText: '#0A1929',
         accentText: '#FFFFFF',
-        waves: false,
+        patternColor: 'rgba(10, 25, 41, 0.12)',
+        accentLineColor: 'rgba(10, 25, 41, 0.38)',
+        defaultDesign: 'frame',
         tornFooter: false
     }
 };
+
+const BG_DESIGNS = [
+    { id: 'waves', name: '🌊 1. Ondas Fluidas', shortName: 'Ondas Fluidas' },
+    { id: 'frame', name: '🖼️ 2. Marco Editorial', shortName: 'Marco Editorial' },
+    { id: 'strokes', name: '🖌️ 3. Pinceladas Artísticas', shortName: 'Pinceladas' },
+    { id: 'sketch', name: '📐 4. Boceto & Líneas', shortName: 'Boceto Técnico' },
+    { id: 'clean', name: '✨ Liso Minimalista', shortName: 'Liso' }
+];
+
+const ROTATING_DESIGNS = ['waves', 'frame', 'strokes', 'sketch'];
 
 const FONT_OPTIONS = [
     { label: 'Bebas Neue (Titulares Rooster)', value: 'Bebas Neue' },
@@ -96,12 +128,13 @@ function generateTornPoints(width, yBase, seed = 1) {
 // ============================================================================
 // GENERADOR DE PLACAS A PARTIR DE DATOS DEL PLANIFICADOR O PLANTILLAS
 // ============================================================================
-function buildSlideFromSpec(spec, formatKey = 'feed', themeKey = 'classic', slideIndex = 0, totalSlides = 1) {
+function buildSlideFromSpec(spec, formatKey = 'feed', themeKey = 'classic', slideIndex = 0, totalSlides = 1, forcedDesign = null) {
     const fmt = FORMATS[formatKey] || FORMATS.feed;
     const thm = THEMES[themeKey] || THEMES.classic;
     const W = fmt.width;
     const H = fmt.height;
     const isStory = H > 1500;
+    const chosenDesign = forcedDesign || thm.defaultDesign || 'waves';
 
     const elements = [];
 
@@ -269,9 +302,12 @@ function buildSlideFromSpec(spec, formatKey = 'feed', themeKey = 'classic', slid
 
     return {
         id: makeId('slide'),
+        themeId: thm.id,
         bg1: thm.bg1,
         bg2: thm.bg2,
-        waves: thm.waves,
+        patternColor: thm.patternColor,
+        accentLineColor: thm.accentLineColor,
+        bgDesign: chosenDesign,
         tornFooter: thm.tornFooter,
         tornY: Math.round(H * 0.68),
         elements,
@@ -287,6 +323,7 @@ export default function SocialMediaTab() {
     // ESTADOS DEL PLANIFICADOR SEMANAL
     // ========================================================================
     const [engineMode, setEngineMode] = useState('smart_bank'); // 'smart_bank' | 'gemini'
+    const [plannerBgMode, setPlannerBgMode] = useState('alternate'); // 'alternate' | 'waves' | 'frame' | 'strokes' | 'sketch'
     const [geminiKey, setGeminiKey] = useState('');
     const [showKeyInput, setShowKeyInput] = useState(false);
     const [weekFocus, setWeekFocus] = useState('');
@@ -425,15 +462,25 @@ export default function SocialMediaTab() {
         }
     };
 
-    const loadPostIntoEditor = (post, forceFormat = null) => {
+    const getDesignForDay = (dayIdx = 0) => {
+        if (plannerBgMode !== 'alternate') return plannerBgMode;
+        return ROTATING_DESIGNS[(dayIdx + weekSeed) % ROTATING_DESIGNS.length];
+    };
+
+    const loadPostIntoEditor = (post, forceFormat = null, dayIdx = selectedDayIdx) => {
         const targetFmt = forceFormat || (post.recommendedFormat === 'carousel' ? 'carousel' : (post.recommendedFormat === 'story' ? 'story' : 'feed'));
-        const themeKey = post.theme || 'classic';
+        const isCeramica = post.theme === 'ceramic' || /cer[aá]m/i.test(`${post.category || ''} ${post.title || ''}`);
+        const themeKey = isCeramica
+            ? ((dayIdx + weekSeed) % 2 === 1 ? 'ceramic_clay' : 'ceramic')
+            : (post.theme || ((dayIdx + weekSeed) % 3 === 1 ? 'royal' : 'classic'));
+
+        const designKey = getDesignForDay(dayIdx);
         const rawSlides = Array.isArray(post.slides) && post.slides.length > 0
             ? post.slides
             : [{ headline: post.title || 'ROOSTER ESPACIO DE ARTE', showLogo: true }];
 
         const builtSlides = rawSlides.map((s, idx) =>
-            buildSlideFromSpec(s, targetFmt, themeKey, idx, rawSlides.length)
+            buildSlideFromSpec(s, targetFmt, themeKey, idx, rawSlides.length, designKey)
         );
 
         setFormatKey(targetFmt);
@@ -445,7 +492,13 @@ export default function SocialMediaTab() {
         setSubTab('editor');
     };
 
-    const loadStoryIdeaIntoEditor = (story) => {
+    const loadStoryIdeaIntoEditor = (story, storyIdx = 0) => {
+        const isCeramica = /cer[aá]m|barro/i.test(`${story.type || ''} ${story.text || ''} ${story.slideHeadline || ''}`);
+        const themeKey = isCeramica ? 'ceramic' : 'classic';
+        const designKey = plannerBgMode === 'alternate'
+            ? ROTATING_DESIGNS[(selectedDayIdx + storyIdx + weekSeed) % ROTATING_DESIGNS.length]
+            : plannerBgMode;
+
         const built = buildSlideFromSpec(
             {
                 badge: story.type?.toUpperCase() || 'HISTORIA',
@@ -454,9 +507,10 @@ export default function SocialMediaTab() {
                 showLogo: true
             },
             'story',
-            'classic',
+            themeKey,
             0,
-            1
+            1,
+            designKey
         );
         setFormatKey('story');
         setSlides([built]);
@@ -746,11 +800,18 @@ export default function SocialMediaTab() {
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, W, H);
 
-        // 2. Ondas vectoriales sutiles estilo Rooster (como en placa 4 y Breccia)
-        if (slide.waves) {
+        // 2. DISEÑOS GRÁFICOS DE FONDO INTERCAMBIABLES (Respetando colores Rooster o Cerámica)
+        const activeDesign = slide.bgDesign || (slide.waves ? 'waves' : 'clean');
+        const isYellowBg = (slide.bg1 || '').toUpperCase() === '#FFD500';
+        const isCeramicBg = /^#(141312|1A1715|3B2316|070707|080707)/i.test(slide.bg1 || '');
+        const patColor = slide.patternColor || (isYellowBg ? 'rgba(10,25,41,0.12)' : (isCeramicBg ? 'rgba(194,128,82,0.22)' : 'rgba(59,130,246,0.18)'));
+        const accColor = slide.accentLineColor || (isYellowBg ? 'rgba(10,25,41,0.38)' : 'rgba(255,213,0,0.40)');
+
+        if (activeDesign === 'waves') {
+            // Diseño 1: Ondas Fluidas Rooster (abajo + contra-onda sutil arriba)
             ctx.save();
-            ctx.strokeStyle = 'rgba(59, 130, 246, 0.16)';
-            ctx.lineWidth = 2;
+            ctx.strokeStyle = patColor;
+            ctx.lineWidth = 2.2;
             for (let i = 0; i < 16; i++) {
                 const offset = i * 18;
                 ctx.beginPath();
@@ -762,6 +823,168 @@ export default function SocialMediaTab() {
                 );
                 ctx.stroke();
             }
+            ctx.strokeStyle = accColor;
+            ctx.lineWidth = 1.5;
+            for (let j = 0; j < 6; j++) {
+                const offTop = j * 20;
+                ctx.beginPath();
+                ctx.moveTo(W * 0.42, -20 + offTop * 0.3);
+                ctx.bezierCurveTo(
+                    W * 0.65, H * 0.12 - offTop * 0.4,
+                    W * 0.85, H * 0.04 + offTop,
+                    W + 30, H * 0.16 + offTop * 0.5
+                );
+                ctx.stroke();
+            }
+            ctx.restore();
+        } else if (activeDesign === 'frame') {
+            // Diseño 2: Marco Editorial & Esquinas de Galería
+            ctx.save();
+            const m = 46;
+            const cut = 34;
+            ctx.strokeStyle = accColor;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(m + cut, m);
+            ctx.lineTo(W - m - cut, m);
+            ctx.lineTo(W - m, m + cut);
+            ctx.lineTo(W - m, H - m - cut);
+            ctx.lineTo(W - m - cut, H - m);
+            ctx.lineTo(m + cut, H - m);
+            ctx.lineTo(m, H - m - cut);
+            ctx.lineTo(m, m + cut);
+            ctx.closePath();
+            ctx.stroke();
+
+            // Segundo marco interior ultra fino
+            const m2 = 62;
+            ctx.strokeStyle = patColor;
+            ctx.lineWidth = 1.8;
+            ctx.strokeRect(m2, m2, W - m2 * 2, H - m2 * 2);
+
+            // Acentos angulares dorados en las 4 esquinas
+            const cornerLen = 64;
+            ctx.strokeStyle = isYellowBg ? '#0A1929' : '#FFD500';
+            ctx.lineWidth = 5;
+            // Arriba-Izq
+            ctx.beginPath();
+            ctx.moveTo(m, m + cut + cornerLen);
+            ctx.lineTo(m, m + cut);
+            ctx.lineTo(m + cut, m);
+            ctx.lineTo(m + cut + cornerLen, m);
+            ctx.stroke();
+            // Abajo-Der
+            ctx.beginPath();
+            ctx.moveTo(W - m, H - m - cut - cornerLen);
+            ctx.lineTo(W - m, H - m - cut);
+            ctx.lineTo(W - m - cut, H - m);
+            ctx.lineTo(W - m - cut - cornerLen, H - m);
+            ctx.stroke();
+
+            // Pequeño rombo central superior
+            ctx.fillStyle = isYellowBg ? '#0A1929' : '#FFD500';
+            ctx.save();
+            ctx.translate(W / 2, m);
+            ctx.rotate(Math.PI / 4);
+            ctx.fillRect(-7, -7, 14, 14);
+            ctx.restore();
+            ctx.restore();
+        } else if (activeDesign === 'strokes') {
+            // Diseño 3: Pinceladas Artísticas & Bloques en Diagonal
+            ctx.save();
+            // Bloque diagonal de fondo
+            ctx.fillStyle = patColor;
+            ctx.beginPath();
+            ctx.moveTo(-80, H * 0.18);
+            ctx.lineTo(W * 0.62, -60);
+            ctx.lineTo(W * 0.88, -60);
+            ctx.lineTo(-80, H * 0.36);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(W + 80, H * 0.66);
+            ctx.lineTo(W * 0.15, H + 60);
+            ctx.lineTo(W * 0.48, H + 60);
+            ctx.lineTo(W + 80, H * 0.83);
+            ctx.closePath();
+            ctx.fill();
+
+            // Trazos de pincel seco en esquinas
+            ctx.fillStyle = accColor;
+            for (let k = 0; k < 5; k++) {
+                ctx.save();
+                ctx.translate(-30 + k * 14, 65 + k * 22);
+                ctx.rotate(-0.28);
+                ctx.beginPath();
+                ctx.roundRect(0, 0, 270 - k * 32, 11, 6);
+                ctx.fill();
+                ctx.restore();
+
+                ctx.save();
+                ctx.translate(W - 240 + k * 24, H - 150 + k * 20);
+                ctx.rotate(-0.28);
+                ctx.beginPath();
+                ctx.roundRect(0, 0, 280 - k * 28, 11, 6);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Salpicaduras sutiles de taller de arte
+            const dots = [
+                [140, 210, 5], [185, 180, 3], [220, 230, 4],
+                [W - 150, 240, 6], [W - 190, 275, 3],
+                [160, H - 220, 5], [205, H - 195, 3.5],
+                [W - 135, H - 235, 5]
+            ];
+            ctx.fillStyle = accColor;
+            dots.forEach(([dx, dy, r]) => {
+                ctx.beginPath();
+                ctx.arc(dx, dy, r, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.restore();
+        } else if (activeDesign === 'sketch') {
+            // Diseño 4: Boceto & Líneas de Construcción (Guías técnicas de dibujo/torno)
+            ctx.save();
+            const step = 90;
+            ctx.strokeStyle = patColor;
+            ctx.lineWidth = 1.2;
+            for (let x = step; x < W; x += step) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, H);
+                ctx.stroke();
+            }
+            for (let y = step; y < H; y += step) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(W, y);
+                ctx.stroke();
+            }
+
+            // Círculos de compás / construcción áurea en el centro
+            ctx.strokeStyle = accColor;
+            ctx.lineWidth = 2;
+            ctx.setLineDash([12, 10]);
+            ctx.beginPath();
+            ctx.arc(W / 2, H * 0.46, W * 0.39, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.setLineDash([]);
+            ctx.strokeStyle = patColor;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(W / 2, H * 0.46, W * 0.44, -0.35 * Math.PI, 0.25 * Math.PI);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(W / 2, H * 0.46, W * 0.44, 0.65 * Math.PI, 1.25 * Math.PI);
+            ctx.stroke();
+
+            // Franjas sólidas finas de acento arriba y abajo
+            ctx.fillStyle = isYellowBg ? '#0A1929' : '#FFD500';
+            ctx.fillRect(W * 0.35, 0, W * 0.30, 10);
+            ctx.fillRect(W * 0.35, H - 10, W * 0.30, 10);
             ctx.restore();
         }
 
@@ -1745,6 +1968,38 @@ export default function SocialMediaTab() {
                             </div>
                         </div>
 
+                        {/* SELECTOR DE LOS 4 DISEÑOS DE FONDO (Ideal tanto para Banco Propio como para Gemini) */}
+                        <div style={{ marginTop: '1rem', paddingTop: '0.9rem', borderTop: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                            <span style={{ fontSize: '0.77rem', color: '#9ca3af', fontWeight: 'bold', marginRight: '4px' }}>
+                                🎨 DISEÑO DE FONDO DE LAS PLACAS:
+                            </span>
+                            {[
+                                { id: 'alternate', label: '🔄 Alternar los 4 diseños en la semana' },
+                                { id: 'waves', label: '🌊 1. Ondas Fluidas' },
+                                { id: 'frame', label: '🖼️ 2. Marco Editorial' },
+                                { id: 'strokes', label: '🖌️ 3. Pinceladas Artísticas' },
+                                { id: 'sketch', label: '📐 4. Boceto & Líneas' }
+                            ].map(opt => (
+                                <button
+                                    key={opt.id}
+                                    type="button"
+                                    onClick={() => setPlannerBgMode(opt.id)}
+                                    style={{
+                                        padding: '6px 11px',
+                                        borderRadius: '7px',
+                                        border: plannerBgMode === opt.id ? '1px solid #FFD500' : '1px solid #334155',
+                                        background: plannerBgMode === opt.id ? 'rgba(255,213,0,0.16)' : '#0b1320',
+                                        color: plannerBgMode === opt.id ? '#FFD500' : '#cbd5e1',
+                                        fontSize: '0.78rem',
+                                        fontWeight: plannerBgMode === opt.id ? 'bold' : 'normal',
+                                        cursor: 'pointer'
+                                    }}
+                                >
+                                    {opt.label}
+                                </button>
+                            ))}
+                        </div>
+
                         {/* Configuración opcional de API Key si eligió Gemini IA */}
                         {engineMode === 'gemini' && (
                             <div style={{ marginTop: '1rem', paddingTop: '0.9rem', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
@@ -1834,7 +2089,9 @@ export default function SocialMediaTab() {
                                             <span style={{ background: 'rgba(255,213,0,0.15)', color: '#FFD500', padding: '4px 10px', borderRadius: '999px', fontSize: '0.75rem', fontWeight: 'bold' }}>
                                                 {selectedDay.post.category} • {selectedDay.post.recommendedFormat === 'carousel' ? `CARRUSEL (${selectedDay.post.slides?.length || 1} PLACAS)` : 'POST FEED'}
                                             </span>
-                                            <span style={{ fontSize: '0.78rem', color: '#9ca3af' }}>{selectedDay.strategyRole}</span>
+                                            <span style={{ fontSize: '0.76rem', color: '#93c5fd', background: 'rgba(59,130,246,0.12)', padding: '3px 9px', borderRadius: '6px' }}>
+                                                Fondo: {BG_DESIGNS.find(d => d.id === getDesignForDay(selectedDayIdx))?.shortName || 'Ondas'} • {(/cer[aá]m/i.test(`${selectedDay.post.category} ${selectedDay.post.title}`) || selectedDay.post.theme === 'ceramic') ? '🏺 Paleta Cerámica' : '🐓 Paleta Rooster'}
+                                            </span>
                                         </div>
 
                                         <h3 style={{ margin: '0 0 1rem 0', fontSize: '1.25rem', color: 'white' }}>
@@ -1953,7 +2210,7 @@ export default function SocialMediaTab() {
                                                     </div>
                                                     <button
                                                         type="button"
-                                                        onClick={() => loadStoryIdeaIntoEditor(st)}
+                                                        onClick={() => loadStoryIdeaIntoEditor(st, stIdx)}
                                                         style={{
                                                             background: '#1e293b',
                                                             border: '1px solid rgba(255,213,0,0.4)',
@@ -2656,10 +2913,12 @@ export default function SocialMediaTab() {
                                 </div>
                             )}
 
-                            {/* 3. ESTILO DE FONDO Y COLORES DE LA PLACA */}
+                            {/* 3. ESTILO DE FONDO, 4 DISEÑOS INTERCAMBIABLES Y PALETA ROOSTER / CERÁMICA */}
                             {activeSlide && (
                                 <div style={panelCardStyle}>
-                                    <h4 style={panelTitleStyle}><Layers size={16} /> Estilo de Fondo y Paleta Rooster</h4>
+                                    <h4 style={panelTitleStyle}><Layers size={16} /> Paleta de Colores y Diseños de Fondo</h4>
+
+                                    <label style={smallLabelStyle}>1. PALETA DE COLOR (ROOSTER O CERÁMICA):</label>
                                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '7px', marginBottom: '12px' }}>
                                         {Object.values(THEMES).map(t => (
                                             <button
@@ -2667,15 +2926,17 @@ export default function SocialMediaTab() {
                                                 type="button"
                                                 onClick={() => updateActiveSlide(sl => ({
                                                     ...sl,
+                                                    themeId: t.id,
                                                     bg1: t.bg1,
                                                     bg2: t.bg2,
-                                                    waves: t.waves,
+                                                    patternColor: t.patternColor,
+                                                    accentLineColor: t.accentLineColor,
                                                     tornFooter: t.tornFooter
                                                 }))}
                                                 style={{
                                                     padding: '6px 11px',
                                                     borderRadius: '7px',
-                                                    border: '1px solid #334155',
+                                                    border: activeSlide.bg1 === t.bg1 ? '2px solid #FFD500' : '1px solid #334155',
                                                     background: t.bg1,
                                                     color: t.id === 'yellow' ? '#0A1929' : '#FFD500',
                                                     fontSize: '0.78rem',
@@ -2688,18 +2949,57 @@ export default function SocialMediaTab() {
                                         ))}
                                     </div>
 
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '5px', flexWrap: 'wrap', gap: '6px' }}>
+                                        <label style={{ ...smallLabelStyle, marginBottom: 0 }}>2. DISEÑO GRÁFICO DEL FONDO (ELEGÍ O ALTERNÁ):</label>
+                                        {slides.length > 1 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setSlides(prev => prev.map((sl, i) => ({
+                                                        ...sl,
+                                                        bgDesign: ROTATING_DESIGNS[i % ROTATING_DESIGNS.length]
+                                                    })));
+                                                }}
+                                                style={{ background: 'none', border: '1px solid rgba(255,213,0,0.4)', color: '#FFD500', borderRadius: '5px', padding: '2px 8px', fontSize: '0.72rem', cursor: 'pointer' }}
+                                            >
+                                                🔄 Alternar los 4 diseños en este carrusel
+                                            </button>
+                                        )}
+                                    </div>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '7px', marginBottom: '12px' }}>
+                                        {BG_DESIGNS.map(d => {
+                                            const currentD = activeSlide.bgDesign || (activeSlide.waves ? 'waves' : 'clean');
+                                            const isSelected = currentD === d.id;
+                                            return (
+                                                <button
+                                                    key={d.id}
+                                                    type="button"
+                                                    onClick={() => updateActiveSlide(sl => ({ ...sl, bgDesign: d.id }))}
+                                                    style={{
+                                                        padding: '6px 11px',
+                                                        borderRadius: '7px',
+                                                        border: isSelected ? '1px solid #FFD500' : '1px solid #334155',
+                                                        background: isSelected ? 'rgba(255, 213, 0, 0.16)' : '#0b1320',
+                                                        color: isSelected ? '#FFD500' : '#cbd5e1',
+                                                        fontSize: '0.78rem',
+                                                        fontWeight: isSelected ? 'bold' : 'normal',
+                                                        cursor: 'pointer'
+                                                    }}
+                                                >
+                                                    {d.name}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+
                                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'center' }}>
                                         <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem' }}>
                                             Fondo Centro:
-                                            <input type="color" value={activeSlide.bg1 || '#0A192F'} onChange={e => updateActiveSlide(sl => ({ ...sl, bg1: e.target.value }))} />
+                                            <input type="color" value={activeSlide.bg1 || '#0D213F'} onChange={e => updateActiveSlide(sl => ({ ...sl, bg1: e.target.value, patternColor: null, accentLineColor: null }))} />
                                         </label>
                                         <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem' }}>
                                             Fondo Bordes:
                                             <input type="color" value={activeSlide.bg2 || '#071120'} onChange={e => updateActiveSlide(sl => ({ ...sl, bg2: e.target.value }))} />
-                                        </label>
-                                        <label style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', cursor: 'pointer' }}>
-                                            <input type="checkbox" checked={!!activeSlide.waves} onChange={e => updateActiveSlide(sl => ({ ...sl, waves: e.target.checked }))} />
-                                            Ondas Rooster
                                         </label>
                                         <label style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', cursor: 'pointer' }}>
                                             <input type="checkbox" checked={!!activeSlide.tornFooter} onChange={e => updateActiveSlide(sl => ({ ...sl, tornFooter: e.target.checked }))} />
