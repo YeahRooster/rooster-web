@@ -440,6 +440,68 @@ function buildSmartBankWeek(focusText = '', seedOffset = 0) {
     };
 }
 
+async function resolveAvailableGeminiModels(apiKey) {
+    const listUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(listUrl, { method: 'GET' });
+    const data = await res.json();
+
+    if (!res.ok) {
+        const errMsg = data?.error?.message || `No se pudo validar la API Key (HTTP ${res.status})`;
+        throw new Error(errMsg);
+    }
+
+    const rawModels = Array.isArray(data?.models) ? data.models : [];
+    const excludedPattern = /tts|image|imagen|veo|embedding|aqa|audio|live|robotics|computer-use|bisheng|gemma|thinking-exp/i;
+
+    const candidates = rawModels
+        .filter(m => {
+            const name = m?.name || '';
+            const methods = m?.supportedGenerationMethods || [];
+            return (
+                name.startsWith('models/gemini-') &&
+                methods.includes('generateContent') &&
+                !excludedPattern.test(name)
+            );
+        })
+        .map(m => m.name.replace(/^models\//, ''));
+
+    // Ordenar priorizando modelos Flash vigentes de generación más reciente (ej. gemini-3-flash, gemini-flash-latest, gemini-2.5-flash)
+    const scoreModel = (id) => {
+        const lower = id.toLowerCase();
+        let score = 0;
+        const verMatch = lower.match(/gemini-(\d+(?:\.\d+)?)/);
+        if (verMatch) {
+            score += parseFloat(verMatch[1]) * 100;
+        } else if (lower.includes('latest')) {
+            score += 280;
+        }
+        if (lower.includes('flash') && !lower.includes('lite')) score += 50;
+        else if (lower.includes('flash-lite')) score += 35;
+        else if (lower.includes('pro')) score += 20;
+
+        if (!lower.includes('exp')) score += 10;
+        return score;
+    };
+
+    candidates.sort((a, b) => scoreModel(b) - scoreModel(a));
+
+    if (candidates.length > 0) {
+        return candidates.slice(0, 5);
+    }
+
+    return ['gemini-flash-latest', 'gemini-3-flash-preview', 'gemini-2.5-flash'];
+}
+
+function parsePlanJson(rawText) {
+    let cleaned = (rawText || '').replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+    const firstBrace = cleaned.indexOf('{');
+    const lastBrace = cleaned.lastIndexOf('}');
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+        cleaned = cleaned.slice(firstBrace, lastBrace + 1);
+    }
+    return JSON.parse(cleaned);
+}
+
 async function generateWithGemini(apiKey, focusText = '') {
     const prompt = `Sos el estratega de redes sociales y director creativo de "Rooster Espacio de Arte" (escuela de arte fundada en 2016 en Argentina).
 Talleres que ofrece Rooster: Dibujo (presencial y virtual), Manga y Cómic, Cerámica, Animación 2D, Guion de Historietas, e Idiomas (Inglés e Italiano).
@@ -495,52 +557,67 @@ Reglas estrictas:
 - Para posts con recommendedFormat "feed", incluí 1 slide potente.
 - Si el post es de Cerámica, poné "theme": "ceramic", sino "classic".`;
 
-    const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+    // Descubrir dinámicamente los modelos activos en la cuenta de Google AI Studio del usuario
+    const modelsToTry = await resolveAvailableGeminiModels(apiKey);
+    let primaryError = null;
     let lastError = null;
 
     for (const model of modelsToTry) {
-        try {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-            const res = await fetch(url, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contents: [{ parts: [{ text: prompt }] }],
-                    generationConfig: {
-                        temperature: 0.85,
-                        responseMimeType: 'application/json'
+        for (const useJsonMime of [true, false]) {
+            try {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+                const generationConfig = { temperature: 0.85 };
+                if (useJsonMime) {
+                    generationConfig.responseMimeType = 'application/json';
+                }
+
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        generationConfig
+                    })
+                });
+
+                const data = await res.json();
+                if (!res.ok) {
+                    const msg = data?.error?.message || `HTTP ${res.status}`;
+                    // Si el modelo no soporta responseMimeType, reintentar el mismo modelo sin ese campo
+                    if (useJsonMime && res.status === 400 && /mime|json|generationConfig/i.test(msg)) {
+                        continue;
                     }
-                })
-            });
+                    if (res.status !== 404 && !primaryError) {
+                        primaryError = `${msg} (${model})`;
+                    }
+                    lastError = `${msg} (${model})`;
+                    break; // Pasar al siguiente modelo candidato
+                }
 
-            const data = await res.json();
-            if (!res.ok) {
-                lastError = data?.error?.message || `HTTP ${res.status}`;
-                continue;
-            }
+                const parts = data?.candidates?.[0]?.content?.parts || [];
+                const rawText = parts.map(p => p.text || '').join('\n').trim();
+                if (!rawText) {
+                    lastError = `Respuesta vacía de ${model}`;
+                    break;
+                }
 
-            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (!rawText) {
-                lastError = 'Respuesta vacía de Gemini';
-                continue;
+                const parsed = parsePlanJson(rawText);
+                if (parsed && Array.isArray(parsed.days) && parsed.days.length > 0) {
+                    return {
+                        source: 'gemini',
+                        modelUsed: model,
+                        weekSummary: parsed.weekSummary || `Planificación generada a medida con Gemini IA (${model}).`,
+                        days: parsed.days
+                    };
+                }
+            } catch (err) {
+                lastError = `${err.message} (${model})`;
+                if (!useJsonMime) break;
             }
-
-            const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
-            const parsed = JSON.parse(cleaned);
-            if (parsed && Array.isArray(parsed.days) && parsed.days.length > 0) {
-                return {
-                    source: 'gemini',
-                    modelUsed: model,
-                    weekSummary: parsed.weekSummary || 'Planificación generada a medida con Gemini IA.',
-                    days: parsed.days
-                };
-            }
-        } catch (err) {
-            lastError = err.message;
         }
     }
 
-    throw new Error(lastError || 'No se pudo generar con Gemini IA');
+    throw new Error(primaryError || lastError || 'No se pudo generar con Gemini IA');
 }
 
 export async function POST(request) {

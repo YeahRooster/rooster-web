@@ -1749,25 +1749,33 @@ export default function SocialMediaTab() {
                         {engineMode === 'gemini' && (
                             <div style={{ marginTop: '1rem', paddingTop: '0.9rem', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-                                    <span style={{ fontSize: '0.82rem', color: '#7dd3fc' }}>
-                                        ✨ Modo Gemini IA activo. Si no configuraste <code>GEMINI_API_KEY</code> en Vercel, podés pegar tu clave gratuita de Google AI Studio acá (queda guardada en tu navegador).
+                                    <span style={{ fontSize: '0.82rem', color: geminiKey.trim() ? '#4ade80' : '#7dd3fc' }}>
+                                        {geminiKey.trim()
+                                            ? '✅ API Key de Gemini guardada en tu navegador. El sistema detecta automáticamente el modelo vigente de tu cuenta.'
+                                            : '✨ Modo Gemini IA activo. Pegá tu API Key gratuita de Google AI Studio (queda guardada automáticamente en tu navegador).'}
                                     </span>
                                     <button
                                         type="button"
                                         onClick={() => setShowKeyInput(!showKeyInput)}
                                         style={{ background: 'none', border: '1px solid #38bdf8', color: '#38bdf8', padding: '4px 10px', borderRadius: '6px', cursor: 'pointer', fontSize: '0.78rem' }}
                                     >
-                                        {showKeyInput ? 'Ocultar clave' : '🔑 Configurar API Key Gratuita'}
+                                        {showKeyInput ? 'Ocultar clave' : (geminiKey.trim() ? '🔑 Cambiar API Key' : '🔑 Configurar API Key Gratuita')}
                                     </button>
                                 </div>
-                                {showKeyInput && (
-                                    <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+                                {(showKeyInput || !geminiKey.trim()) && (
+                                    <div style={{ display: 'flex', gap: '8px', marginTop: '8px', flexWrap: 'wrap' }}>
                                         <input
                                             type="password"
                                             value={geminiKey}
-                                            onChange={(e) => setGeminiKey(e.target.value)}
+                                            onChange={(e) => {
+                                                const val = e.target.value;
+                                                setGeminiKey(val);
+                                                if (typeof window !== 'undefined') {
+                                                    localStorage.setItem('rooster_gemini_api_key', val.trim());
+                                                }
+                                            }}
                                             placeholder="Pegá tu API Key de aistudio.google.com (AIzaSy...)"
-                                            style={{ flex: 1, padding: '8px 12px', borderRadius: '6px', background: '#0b1320', border: '1px solid #38bdf8', color: 'white', fontSize: '0.85rem' }}
+                                            style={{ flex: 1, minWidth: '240px', padding: '8px 12px', borderRadius: '6px', background: '#0b1320', border: '1px solid #38bdf8', color: 'white', fontSize: '0.85rem' }}
                                         />
                                         <a
                                             href="https://aistudio.google.com/app/apikey"
@@ -2322,6 +2330,58 @@ export default function SocialMediaTab() {
                                     ? '💡 Arrastrá cualquier texto o imagen para moverlo. Usá el círculo blanco para cambiar tamaño y el círculo ↻ para rotar.'
                                     : '✏️ Modo dibujo activo: usá tu tableta gráfica o mouse directamente sobre la placa (soporta presión del lápiz).'}
                             </span>
+
+                            {/* BOTÓN DE DESCARGA DIRECTO DEBAJO DE LA PLACA (Siempre a la vista sin tener que subir) */}
+                            <div style={{ display: 'flex', gap: '8px', marginTop: '14px', width: '100%', justifyContent: 'center', flexWrap: 'wrap' }}>
+                                <button
+                                    type="button"
+                                    disabled={isExporting}
+                                    onClick={handleDownloadCurrent}
+                                    className="btn btn-primary"
+                                    style={{
+                                        flex: 1,
+                                        minWidth: '210px',
+                                        padding: '11px 16px',
+                                        borderRadius: '10px',
+                                        fontWeight: '800',
+                                        fontSize: '0.92rem',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        gap: '8px',
+                                        boxShadow: '0 6px 20px rgba(255, 213, 0, 0.25)'
+                                    }}
+                                >
+                                    <Download size={18} />
+                                    {isExporting
+                                        ? 'Exportando PNG HD...'
+                                        : (slides.length > 1 ? `Descargar Placa ${activeSlideIdx + 1} (PNG HD)` : 'Descargar Imagen (PNG HD)')}
+                                </button>
+
+                                {slides.length > 1 && (
+                                    <button
+                                        type="button"
+                                        disabled={isExporting}
+                                        onClick={handleDownloadAllCarousel}
+                                        style={{
+                                            padding: '11px 16px',
+                                            borderRadius: '10px',
+                                            background: '#10b981',
+                                            color: '#052e16',
+                                            border: 'none',
+                                            fontWeight: '800',
+                                            fontSize: '0.88rem',
+                                            cursor: 'pointer',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            gap: '6px'
+                                        }}
+                                    >
+                                        <Download size={17} /> Bajar las {slides.length} Placas
+                                    </button>
+                                )}
+                            </div>
                         </div>
 
                         {/* PANEL DERECHO: AGREGAR ELEMENTOS, TEMAS E INSPECTOR DE PROPIEDADES */}
