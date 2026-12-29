@@ -329,6 +329,7 @@ export default function SocialMediaTab() {
     const [weekFocus, setWeekFocus] = useState('');
     const [weekSeed, setWeekSeed] = useState(0);
     const [loadingPlan, setLoadingPlan] = useState(false);
+    const [loadingStep, setLoadingStep] = useState('');
     const [weekPlan, setWeekPlan] = useState(null);
     const [selectedDayIdx, setSelectedDayIdx] = useState(0);
     const [copiedCaptionIdx, setCopiedCaptionIdx] = useState(null);
@@ -420,30 +421,174 @@ export default function SocialMediaTab() {
     }, [subTab, activeSlideIdx, formatKey]);
 
     // ========================================================================
+    // GENERACIÓN DIRECTA CON GEMINI DESDE EL NAVEGADOR (Rápida y sin límite de 10s de Vercel)
+    // ========================================================================
+    const generateDirectlyWithGeminiBrowser = async (cleanKey, focusText) => {
+        setLoadingStep('Detectando modelo rápido...');
+        const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(cleanKey)}`);
+        const listData = await listRes.json();
+        if (!listRes.ok) {
+            throw new Error(listData?.error?.message || `API Key inválida (HTTP ${listRes.status})`);
+        }
+
+        const excluded = /tts|image|imagen|veo|embedding|aqa|audio|live|robotics|computer-use|bisheng|gemma|thinking-exp/i;
+        const candidates = (listData?.models || [])
+            .filter(m => (m?.name || '').startsWith('models/gemini-') && (m?.supportedGenerationMethods || []).includes('generateContent') && !excluded.test(m.name))
+            .map(m => m.name.replace(/^models\//, ''));
+
+        // Priorizar modelos Flash / Flash-Lite modernos por velocidad
+        const scoreFast = (id) => {
+            const lower = id.toLowerCase();
+            let s = 0;
+            const vm = lower.match(/gemini-(\d+(?:\.\d+)?)/);
+            if (vm) s += parseFloat(vm[1]) * 100;
+            else if (lower.includes('latest')) s += 280;
+            if (lower.includes('flash') && !lower.includes('lite')) s += 60;
+            else if (lower.includes('flash-lite')) s += 55;
+            else if (lower.includes('pro')) s += 10;
+            if (!lower.includes('exp')) s += 10;
+            return s;
+        };
+        candidates.sort((a, b) => scoreFast(b) - scoreFast(a));
+        const modelsToTry = candidates.length > 0 ? candidates.slice(0, 4) : ['gemini-flash-latest', 'gemini-2.5-flash'];
+
+        const prompt = `Sos el director creativo de redes de "Rooster Espacio de Arte" (escuela de arte en Argentina).
+Talleres: Dibujo (presencial/virtual), Manga y Cómic, Cerámica, Animación 2D, Guion de Historietas, Inglés e Italiano.
+Diferenciales: App propia "RoosterDraw" (roosterdraw.com) y herramientas 3D gratuitas en la web (Cabeza 3D con luz, referencias anatómicas).
+Estilo visual: Titulares cortos en MAYÚSCULAS (Bebas Neue) resaltando 1 a 3 palabras clave entre asteriscos, ej: "DIBUJAR NO ES *COPIAR* LO QUE VES, ES TRADUCIR LO QUE *SENTÍS*". Tono argentino cercano ("vos", "sumate", "guardá").
+${focusText ? `ENFOQUE DE ESTA SEMANA: "${focusText}"` : 'ENFOQUE: Semana equilibrada de alto valor guardable, historias interactivas y difusión orgánica de talleres y RoosterDraw.'}
+
+Devolvé ÚNICAMENTE JSON válido para los 7 días (Lunes a Domingo):
+{
+  "weekSummary": "Resumen corto de 1 oración",
+  "days": [
+    {
+      "day": "Lunes",
+      "strategyRole": "Rol corto",
+      "post": {
+        "category": "TIP DE DIBUJO",
+        "title": "Título corto",
+        "recommendedFormat": "carousel",
+        "theme": "classic",
+        "slides": [
+          { "badge": "OPCIONAL", "headline": "TITULAR CORTO CON *DESTACADOS*", "subtext": "Subtexto breve opcional (máx 110 caract.)", "showLogo": true, "isOutro": false, "showSocialIcons": false }
+        ],
+        "caption": "Caption conciso con llamado a la acción",
+        "hashtags": "#RoosterEspacioDeArte #EscuelaDeDibujo ..."
+      },
+      "stories": [
+        { "type": "Encuesta", "text": "Qué subir en esta historia", "slideHeadline": "TITULAR CORTO CON *ASTERISCOS*" }
+      ]
+    }
+  ]
+}
+Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "carousel", 4 slides (el último con "isOutro": true, "showSocialIcons": true, "showLogo": true). Si es "feed", 1 slide. Si es de Cerámica poné "theme": "ceramic", sino "classic".`;
+
+        let lastErr = null;
+        for (const model of modelsToTry) {
+            setLoadingStep(`Redactando 7 días (${model})...`);
+            for (const variant of ['fast_json', 'plain_json', 'plain']) {
+                try {
+                    const generationConfig = { temperature: 0.8 };
+                    if (variant === 'fast_json') {
+                        generationConfig.responseMimeType = 'application/json';
+                        generationConfig.thinkingConfig = { thinkingBudget: 0 };
+                    } else if (variant === 'plain_json') {
+                        generationConfig.responseMimeType = 'application/json';
+                    }
+
+                    const gRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(cleanKey)}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: prompt }] }],
+                            generationConfig
+                        })
+                    });
+
+                    const gData = await gRes.json();
+                    if (!gRes.ok) {
+                        const msg = gData?.error?.message || `HTTP ${gRes.status}`;
+                        if (variant !== 'plain' && gRes.status === 400 && /thinking|mime|json|generationConfig|Unknown name/i.test(msg)) {
+                            continue;
+                        }
+                        lastErr = `${msg} (${model})`;
+                        break;
+                    }
+
+                    const rawText = (gData?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n').trim();
+                    if (!rawText) {
+                        lastErr = `Respuesta vacía (${model})`;
+                        break;
+                    }
+
+                    let cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+                    const fb = cleaned.indexOf('{');
+                    const lb = cleaned.lastIndexOf('}');
+                    if (fb !== -1 && lb > fb) cleaned = cleaned.slice(fb, lb + 1);
+                    const parsed = JSON.parse(cleaned);
+
+                    if (parsed && Array.isArray(parsed.days) && parsed.days.length > 0) {
+                        return {
+                            source: 'gemini',
+                            modelUsed: model,
+                            weekSummary: parsed.weekSummary || `Planificación creada con Gemini IA (${model}).`,
+                            days: parsed.days
+                        };
+                    }
+                } catch (e) {
+                    lastErr = `${e.message} (${model})`;
+                    if (variant === 'plain') break;
+                }
+            }
+        }
+        throw new Error(lastErr || 'No se pudo completar la generación con Gemini IA');
+    };
+
+    // ========================================================================
     // LÓGICA DEL PLANIFICADOR SEMANAL
     // ========================================================================
     const handleGenerateWeek = async (overrideSeed = null, overrideMode = null) => {
         const useMode = overrideMode || engineMode;
         const nextSeed = overrideSeed !== null ? overrideSeed : weekSeed;
         setLoadingPlan(true);
+        setLoadingStep('');
 
         try {
-            if (geminiKey && typeof window !== 'undefined') {
-                localStorage.setItem('rooster_gemini_api_key', geminiKey.trim());
+            const cleanKey = (geminiKey || '').trim();
+            if (cleanKey && typeof window !== 'undefined') {
+                localStorage.setItem('rooster_gemini_api_key', cleanKey);
             }
 
+            // Si eligió Gemini IA y tiene su clave en el navegador, llamamos directo a Google desde el navegador:
+            // es mucho más rápido (desactiva thinking innecesario) y evita el corte de 10 segundos de Vercel Hobby.
+            if (useMode === 'gemini' && cleanKey) {
+                const directPlan = await generateDirectlyWithGeminiBrowser(cleanKey, weekFocus);
+                setWeekPlan(directPlan);
+                setSelectedDayIdx(0);
+                return;
+            }
+
+            setLoadingStep('Armando planificación...');
             const res = await fetch('/api/v2/admin/social-planner', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     mode: useMode,
                     focus: weekFocus,
-                    customApiKey: geminiKey,
+                    customApiKey: cleanKey,
                     seed: nextSeed
                 })
             });
 
-            const data = await res.json();
+            const rawBody = await res.text();
+            let data;
+            try {
+                data = JSON.parse(rawBody);
+            } catch (_) {
+                throw new Error('El servidor tardó demasiado en responder. Si estás usando Gemini IA, verificá que tu API Key esté pegada en "Configurar API Key Gratuita" y recargá con Ctrl+F5.');
+            }
+
             if (data.status === 'missing_key') {
                 setShowKeyInput(true);
                 alert(data.message);
@@ -459,6 +604,7 @@ export default function SocialMediaTab() {
             alert(err.message);
         } finally {
             setLoadingPlan(false);
+            setLoadingStep('');
         }
     };
 
@@ -1963,7 +2109,7 @@ export default function SocialMediaTab() {
                                     }}
                                 >
                                     <Sparkles size={17} />
-                                    {loadingPlan ? 'Generando semana...' : 'Generar Semana Completa'}
+                                    {loadingPlan ? (loadingStep || 'Generando semana...') : 'Generar Semana Completa'}
                                 </button>
                             </div>
                         </div>

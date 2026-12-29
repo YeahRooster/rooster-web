@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 
+export const maxDuration = 60;
+
 // ============================================================================
 // BANCO INTELIGENTE ROOSTER (100% Gratis, curado para Escuela de Arte Rooster)
 // ============================================================================
@@ -563,11 +565,14 @@ Reglas estrictas:
     let lastError = null;
 
     for (const model of modelsToTry) {
-        for (const useJsonMime of [true, false]) {
+        for (const configVariant of ['fast_json', 'plain_json', 'plain']) {
             try {
                 const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-                const generationConfig = { temperature: 0.85 };
-                if (useJsonMime) {
+                const generationConfig = { temperature: 0.8 };
+                if (configVariant === 'fast_json') {
+                    generationConfig.responseMimeType = 'application/json';
+                    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+                } else if (configVariant === 'plain_json') {
                     generationConfig.responseMimeType = 'application/json';
                 }
 
@@ -583,8 +588,8 @@ Reglas estrictas:
                 const data = await res.json();
                 if (!res.ok) {
                     const msg = data?.error?.message || `HTTP ${res.status}`;
-                    // Si el modelo no soporta responseMimeType, reintentar el mismo modelo sin ese campo
-                    if (useJsonMime && res.status === 400 && /mime|json|generationConfig/i.test(msg)) {
+                    // Si el modelo no acepta thinkingConfig o responseMimeType, probar variante simple en el mismo modelo
+                    if (configVariant !== 'plain' && res.status === 400 && /thinking|mime|json|generationConfig|Unknown name/i.test(msg)) {
                         continue;
                     }
                     if (res.status !== 404 && !primaryError) {
@@ -612,7 +617,7 @@ Reglas estrictas:
                 }
             } catch (err) {
                 lastError = `${err.message} (${model})`;
-                if (!useJsonMime) break;
+                if (configVariant === 'plain') break;
             }
         }
     }
