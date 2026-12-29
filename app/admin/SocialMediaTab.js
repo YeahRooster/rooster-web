@@ -323,6 +323,7 @@ export default function SocialMediaTab() {
     // ESTADOS DEL PLANIFICADOR SEMANAL
     // ========================================================================
     const [engineMode, setEngineMode] = useState('smart_bank'); // 'smart_bank' | 'gemini'
+    const [contentStyle, setContentStyle] = useState('pure_value'); // 'pure_value' | 'balanced'
     const [plannerBgMode, setPlannerBgMode] = useState('alternate'); // 'alternate' | 'waves' | 'frame' | 'strokes' | 'sketch'
     const [geminiKey, setGeminiKey] = useState('');
     const [showKeyInput, setShowKeyInput] = useState(false);
@@ -362,6 +363,13 @@ export default function SocialMediaTab() {
     // Estados de eliminación de fondo inteligente para imágenes
     const [bgTolerance, setBgTolerance] = useState(38);
     const [bgTargetColor, setBgTargetColor] = useState('#ffffff');
+
+    // Estados para Generación de Imágenes con Google IA en el Mini Editor
+    const [showAiImagePanel, setShowAiImagePanel] = useState(false);
+    const [aiImagePrompt, setAiImagePrompt] = useState('');
+    const [aiImagePlacement, setAiImagePlacement] = useState('background'); // 'background' | 'layer'
+    const [isGeneratingAiImage, setIsGeneratingAiImage] = useState(false);
+    const [aiImageStatus, setAiImageStatus] = useState('');
 
     // Referencias para Canvas e imágenes cargadas en memoria
     const canvasRef = useRef(null);
@@ -423,7 +431,7 @@ export default function SocialMediaTab() {
     // ========================================================================
     // GENERACIÓN DIRECTA CON GEMINI DESDE EL NAVEGADOR (Rápida y sin límite de 10s de Vercel)
     // ========================================================================
-    const generateDirectlyWithGeminiBrowser = async (cleanKey, focusText) => {
+    const generateDirectlyWithGeminiBrowser = async (cleanKey, focusText, editStyle = 'pure_value') => {
         setLoadingStep('Detectando modelo rápido...');
         const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(cleanKey)}`);
         const listData = await listRes.json();
@@ -452,37 +460,44 @@ export default function SocialMediaTab() {
         candidates.sort((a, b) => scoreFast(b) - scoreFast(a));
         const modelsToTry = candidates.length > 0 ? candidates.slice(0, 4) : ['gemini-flash-latest', 'gemini-2.5-flash'];
 
-        const prompt = `Sos el director creativo de redes de "Rooster Espacio de Arte" (escuela de arte en Argentina).
-Talleres: Dibujo (presencial/virtual), Manga y Cómic, Cerámica, Animación 2D, Guion de Historietas, Inglés e Italiano.
-Diferenciales: App propia "RoosterDraw" (roosterdraw.com) y herramientas 3D gratuitas en la web (Cabeza 3D con luz, referencias anatómicas).
-Estilo visual: Titulares cortos en MAYÚSCULAS (Bebas Neue) resaltando 1 a 3 palabras clave entre asteriscos, ej: "DIBUJAR NO ES *COPIAR* LO QUE VES, ES TRADUCIR LO QUE *SENTÍS*". Tono argentino cercano ("vos", "sumate", "guardá").
-${focusText ? `ENFOQUE DE ESTA SEMANA: "${focusText}"` : 'ENFOQUE: Semana equilibrada de alto valor guardable, historias interactivas y difusión orgánica de talleres y RoosterDraw.'}
+        const editorialRule = editStyle === 'pure_value'
+            ? `REGLA EDITORIAL ESTRICTA (100% VALOR ORGÁNICO - CERO VENTA):
+- NO invites a sumarse a talleres, NO vendas cursos ni menciones a Rooster en los titulares.
+- Los 7 días deben entregar INFORMACIÓN DE CALIDAD ORGÁNICA, EDUCATIVA Y TÉCNICA REAL que un apasionado del dibujo, anatomía, entintado, teoría del color, manga/cómic, cerámica, animación 2D o historia del arte quiera GUARDAR y COMPARTIR por su utilidad pura (ej: proporciones reales, por qué no sombrear con negro, valor de línea, graduación de lápices y gramaje de papel, física del horno cerámico y punto cuero, principios de animación, curiosidades de grandes maestros, psicología del progreso artístico).`
+            : `REGLA EDITORIAL (85% VALOR ORGÁNICO PURO / 15% DIFUSIÓN SUAVE):
+- 6 de los 7 días deben ser 100% información educativa, técnica o cultural orgánica de alto valor SIN vender ni invitar a cursos.
+- Solo 1 día puede invitar amablemente a conocer los talleres de Rooster o la app RoosterDraw.`;
+
+        const prompt = `Sos un divulgador experto de artes visuales, dibujo, manga/historieta, animación 2D y cerámica en Argentina.
+${editorialRule}
+Estilo visual en placas: Titulares concretos en MAYÚSCULAS (Bebas Neue) resaltando 1 a 3 palabras clave entre asteriscos, ej: "EL *NEGRO PURO* APAGA TUS *SOMBRAS*". Tono argentino cercano ("vos", "probá", "guardá"). Evitá frases vacías; da datos técnicos reales y accionables.
+${focusText ? `TEMÁTICA ESPECÍFICA DE ESTA SEMANA: "${focusText}"` : 'TEMÁTICA: Variedad rica y profunda entre técnicas de dibujo/anatomía, luz y color, narrativa manga/cómic, secretos de cerámica y cultura artística.'}
 
 Devolvé ÚNICAMENTE JSON válido para los 7 días (Lunes a Domingo):
 {
-  "weekSummary": "Resumen corto de 1 oración",
+  "weekSummary": "Resumen corto de 1 oración sobre los temas educativos de la semana",
   "days": [
     {
       "day": "Lunes",
-      "strategyRole": "Rol corto",
+      "strategyRole": "Valor educativo guardable",
       "post": {
-        "category": "TIP DE DIBUJO",
-        "title": "Título corto",
+        "category": "ANATOMÍA | COLOR | CERÁMICA | ENTINTADO | CULTURA | ANIMACIÓN | MANGA",
+        "title": "Título concreto del tema",
         "recommendedFormat": "carousel",
         "theme": "classic",
         "slides": [
-          { "badge": "OPCIONAL", "headline": "TITULAR CORTO CON *DESTACADOS*", "subtext": "Subtexto breve opcional (máx 110 caract.)", "showLogo": true, "isOutro": false, "showSocialIcons": false }
+          { "badge": "OPCIONAL", "headline": "TITULAR CORTO CON *DESTACADOS*", "subtext": "Explicación técnica concreta (máx 115 caract.)", "showLogo": true, "isOutro": false, "showSocialIcons": false }
         ],
-        "caption": "Caption conciso con llamado a la acción",
-        "hashtags": "#RoosterEspacioDeArte #EscuelaDeDibujo ..."
+        "caption": "Explicación orgánica valiosa + pregunta abierta para comentarios",
+        "hashtags": "#Dibujo #Arte #TipsDeDibujo ..."
       },
       "stories": [
-        { "type": "Encuesta", "text": "Qué subir en esta historia", "slideHeadline": "TITULAR CORTO CON *ASTERISCOS*" }
+        { "type": "Trivia | Ejercicio 3 min | Curiosidad | Encuesta", "text": "Idea orgánica de historia", "slideHeadline": "TITULAR CORTO CON *ASTERISCOS*" }
       ]
     }
   ]
 }
-Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "carousel", 4 slides (el último con "isOutro": true, "showSocialIcons": true, "showLogo": true). Si es "feed", 1 slide. Si es de Cerámica poné "theme": "ceramic", sino "classic".`;
+Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "carousel", 4 o 5 slides (el último con "isOutro": true, "showSocialIcons": true, "showLogo": true invitando a guardar/compartir si les sirvió). Si es "feed", 1 slide. Si trata de Cerámica poné "theme": "ceramic", sino "classic".`;
 
         let lastErr = null;
         for (const model of modelsToTry) {
@@ -563,7 +578,7 @@ Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "car
             // Si eligió Gemini IA y tiene su clave en el navegador, llamamos directo a Google desde el navegador:
             // es mucho más rápido (desactiva thinking innecesario) y evita el corte de 10 segundos de Vercel Hobby.
             if (useMode === 'gemini' && cleanKey) {
-                const directPlan = await generateDirectlyWithGeminiBrowser(cleanKey, weekFocus);
+                const directPlan = await generateDirectlyWithGeminiBrowser(cleanKey, weekFocus, contentStyle);
                 setWeekPlan(directPlan);
                 setSelectedDayIdx(0);
                 return;
@@ -577,7 +592,8 @@ Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "car
                     mode: useMode,
                     focus: weekFocus,
                     customApiKey: cleanKey,
-                    seed: nextSeed
+                    seed: nextSeed,
+                    contentStyle
                 })
             });
 
@@ -939,12 +955,34 @@ Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "car
 
         ctx.clearRect(0, 0, W, H);
 
-        // 1. Fondo degradado
+        // 1. Fondo degradado (o Imagen de Fondo generada con IA / subida con oscurecimiento regulable)
         const grad = ctx.createRadialGradient(W * 0.5, H * 0.35, W * 0.08, W * 0.5, H * 0.5, H * 0.85);
         grad.addColorStop(0, slide.bg1 || '#0A192F');
         grad.addColorStop(1, slide.bg2 || '#071120');
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, W, H);
+
+        if (slide.bgImageSrc) {
+            const bgImg = getOrLoadImage(slide.bgImageSrc);
+            if (bgImg) {
+                const imgRatio = bgImg.naturalWidth / bgImg.naturalHeight;
+                const canvasRatio = W / H;
+                let drawW = W, drawH = H, offsetX = 0, offsetY = 0;
+                if (imgRatio > canvasRatio) {
+                    drawH = H;
+                    drawW = H * imgRatio;
+                    offsetX = (W - drawW) / 2;
+                } else {
+                    drawW = W;
+                    drawH = W / imgRatio;
+                    offsetY = (H - drawH) / 2;
+                }
+                ctx.drawImage(bgImg, offsetX, offsetY, drawW, drawH);
+                const dim = slide.bgImageDim !== undefined ? slide.bgImageDim : 0.58;
+                ctx.fillStyle = `rgba(7, 15, 28, ${dim})`;
+                ctx.fillRect(0, 0, W, H);
+            }
+        }
 
         // 2. DISEÑOS GRÁFICOS DE FONDO INTERCAMBIABLES (Respetando colores Rooster o Cerámica)
         const activeDesign = slide.bgDesign || (slide.waves ? 'waves' : 'clean');
@@ -1887,6 +1925,215 @@ Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "car
     };
 
     // ========================================================================
+    // GENERADOR DE IMÁGENES CON GOOGLE IA (GEMINI IMAGE / IMAGEN 3 & 4)
+    // ========================================================================
+    const suggestPromptFromActiveSlide = () => {
+        if (!activeSlide) return;
+        const slideText = (activeSlide.elements || [])
+            .filter(e => e.type === 'text')
+            .map(e => (e.text || '').replace(/\*/g, ''))
+            .join(' ')
+            .toLowerCase();
+
+        let suggestion = 'Fotografía artística de estudio oscuro de una mesa de dibujante con bocetos a lápiz grafito, estilógrafos y luz cálida lateral dramática, estética minimalista elegante, sin texto ni letras';
+        if (/cer[aá]m|barro|arcilla|horno|taza|cuero/.test(slideText)) {
+            suggestion = 'Fotografía artística de estudio con fondo oscuro profundo mostrando manos de ceramista modelando una pieza de barro artesanal húmeda con iluminación lateral cálida dramática, alta textura, sin texto ni letras';
+        } else if (/mano|dedo|palma/.test(slideText)) {
+            suggestion = 'Ilustración artística de estudio anatómico de manos expresivas dibujadas en grafito y trazos dorados sutiles sobre fondo azul marino oscuro, estilo academia de arte, sin texto ni letras';
+        } else if (/rostro|ojo|retrato|cabeza|espejo/.test(slideText)) {
+            suggestion = 'Ilustración artística de retrato con planos de luz y sombra marcados (claroscuro escultórico) en tonos azul profundo, blanco tiza y acentos cálidos dorados, sin texto ni letras';
+        } else if (/tinta|entint|pluma|manga|c[oó]mic|viñeta|breccia/.test(slideText)) {
+            suggestion = 'Ilustración dinámica en tinta china de alto contraste blanco y negro con sutil iluminación azul nocturna y acento dorado, estética historieta de autor, sin texto ni globos de diálogo';
+        } else if (/color|sombr|luz|pintura|acuarela/.test(slideText)) {
+            suggestion = 'Bodegón artístico iluminado con luz cálida lateral y sombras frías azuladas/violetas vibrantes, pinceladas expresivas de taller de arte, fondo oscuro elegante, sin texto';
+        } else if (/animaci[oó]n|movimiento|cuadro/.test(slideText)) {
+            suggestion = 'Secuencia artística de bocetos de animación 2D tradicional superpuestos con líneas de acción fluidas luminosas sobre mesa de luz oscura, sin texto ni letras';
+        }
+        setAiImagePrompt(suggestion);
+    };
+
+    const handleGenerateGoogleImage = async () => {
+        const cleanKey = (geminiKey || '').trim();
+        if (!cleanKey) {
+            alert('Para generar imágenes con Google IA, primero pegá tu API Key de Google AI Studio en el recuadro de clave.');
+            return;
+        }
+        const cleanPrompt = (aiImagePrompt || '').trim();
+        if (!cleanPrompt) {
+            suggestPromptFromActiveSlide();
+            alert('Te escribimos una sugerencia automática basada en tu placa. Revisala y volvé a tocar "Generar Imagen".');
+            return;
+        }
+
+        if (typeof window !== 'undefined') {
+            localStorage.setItem('rooster_gemini_api_key', cleanKey);
+        }
+
+        setIsGeneratingAiImage(true);
+        setAiImageStatus('Consultando modelos de imagen disponibles en tu cuenta...');
+
+        try {
+            const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(cleanKey)}`);
+            const listData = await listRes.json();
+            if (!listRes.ok) {
+                throw new Error(listData?.error?.message || 'No se pudo validar tu API Key de Google');
+            }
+
+            const allModels = listData?.models || [];
+
+            // 1) Modelos Gemini con generación nativa de imagen (:generateContent)
+            const geminiImgModels = allModels
+                .filter(m => {
+                    const n = (m?.name || '').toLowerCase();
+                    const methods = m?.supportedGenerationMethods || [];
+                    return n.includes('gemini') && n.includes('image') && methods.includes('generateContent');
+                })
+                .map(m => m.name.replace(/^models\//, ''));
+
+            // Ordenar priorizando flash-image (suele tener cuota gratuita en AI Studio)
+            geminiImgModels.sort((a, b) => {
+                const sa = (a.includes('flash') ? 20 : 0) + (a.includes('2.5') || a.includes('3') ? 10 : 0);
+                const sb = (b.includes('flash') ? 20 : 0) + (b.includes('2.5') || b.includes('3') ? 10 : 0);
+                return sb - sa;
+            });
+
+            // 2) Modelos Imagen dedicados (:predict)
+            const imagenModels = allModels
+                .filter(m => {
+                    const n = (m?.name || '').toLowerCase();
+                    const methods = m?.supportedGenerationMethods || [];
+                    return n.startsWith('models/imagen-') && methods.includes('predict');
+                })
+                .map(m => m.name.replace(/^models\//, ''));
+
+            const fullPrompt = `${cleanPrompt}. Importante: composición artística limpia, sin ningún texto escrito, sin letras ni marcas de agua.`;
+            let generatedDataUrl = null;
+            let lastErrorMsg = null;
+
+            // Intentar primero con modelos Gemini Image (:generateContent)
+            for (const gModel of geminiImgModels) {
+                setAiImageStatus(`Generando arte con ${gModel}...`);
+                for (const modalities of [['TEXT', 'IMAGE'], ['IMAGE']]) {
+                    try {
+                        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${encodeURIComponent(cleanKey)}`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                contents: [{ parts: [{ text: fullPrompt }] }],
+                                generationConfig: {
+                                    responseModalities: modalities
+                                }
+                            })
+                        });
+                        const data = await res.json();
+                        if (!res.ok) {
+                            const msg = data?.error?.message || `HTTP ${res.status}`;
+                            if (modalities.length === 2 && /modality|modalities/i.test(msg)) continue;
+                            lastErrorMsg = `${msg} (${gModel})`;
+                            break;
+                        }
+                        const parts = data?.candidates?.[0]?.content?.parts || [];
+                        const imgPart = parts.find(p => p.inlineData?.data || p.inline_data?.data);
+                        if (imgPart) {
+                            const inline = imgPart.inlineData || imgPart.inline_data;
+                            generatedDataUrl = `data:${inline.mimeType || 'image/png'};base64,${inline.data}`;
+                            break;
+                        } else {
+                            lastErrorMsg = `${gModel} no devolvió datos de imagen`;
+                            break;
+                        }
+                    } catch (err) {
+                        lastErrorMsg = `${err.message} (${gModel})`;
+                        break;
+                    }
+                }
+                if (generatedDataUrl) break;
+            }
+
+            // Si no salió por Gemini Image, probar con modelos Imagen (:predict)
+            if (!generatedDataUrl && imagenModels.length > 0) {
+                for (const iModel of imagenModels.slice(0, 3)) {
+                    setAiImageStatus(`Generando con ${iModel}...`);
+                    try {
+                        const aspectRatio = formatKey === 'story' ? '9:16' : (formatKey === 'square' ? '1:1' : '3:4');
+                        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${iModel}:predict?key=${encodeURIComponent(cleanKey)}`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                instances: [{ prompt: fullPrompt }],
+                                parameters: { sampleCount: 1, aspectRatio }
+                            })
+                        });
+                        const data = await res.json();
+                        if (!res.ok) {
+                            lastErrorMsg = `${data?.error?.message || `HTTP ${res.status}`} (${iModel})`;
+                            continue;
+                        }
+                        const pred = data?.predictions?.[0];
+                        const b64 = pred?.bytesBase64Encoded || pred?.bytes_base64_encoded;
+                        if (b64) {
+                            generatedDataUrl = `data:${pred.mimeType || 'image/png'};base64,${b64}`;
+                            break;
+                        }
+                    } catch (err) {
+                        lastErrorMsg = `${err.message} (${iModel})`;
+                    }
+                }
+            }
+
+            if (!generatedDataUrl) {
+                throw new Error(
+                    lastErrorMsg ||
+                    'Tu clave actual de Google AI Studio no tiene habilitados modelos gratuitos de generación de imagen en esta región (a veces Google requiere activar facturación en AI Studio para Imagen / Gemini Image).'
+                );
+            }
+
+            // Insertar la imagen generada según el modo elegido
+            if (aiImagePlacement === 'background') {
+                updateActiveSlide(sl => ({
+                    ...sl,
+                    bgImageSrc: generatedDataUrl,
+                    bgImageDim: sl.bgImageDim !== undefined ? sl.bgImageDim : 0.58
+                }));
+            } else {
+                const probe = new window.Image();
+                probe.onload = () => {
+                    const W = currentFormat.width;
+                    const H = currentFormat.height;
+                    const maxW = W * 0.74;
+                    const scale = Math.min(1, maxW / (probe.naturalWidth || 800));
+                    const newEl = {
+                        id: makeId('img'),
+                        type: 'image',
+                        src: generatedDataUrl,
+                        originalSrc: generatedDataUrl,
+                        label: 'Imagen Google IA',
+                        x: W / 2,
+                        y: H * 0.46,
+                        width: Math.round((probe.naturalWidth || 800) * scale),
+                        height: Math.round((probe.naturalHeight || 800) * scale),
+                        rotation: 0,
+                        opacity: 1,
+                        whiteBorder: false
+                    };
+                    updateActiveSlide(sl => ({ ...sl, elements: [...sl.elements, newEl] }));
+                    setSelectedElId(newEl.id);
+                    setToolMode('select');
+                };
+                probe.src = generatedDataUrl;
+            }
+
+            setAiImageStatus('¡Imagen generada y aplicada a la placa!');
+            setTimeout(() => setAiImageStatus(''), 3000);
+        } catch (err) {
+            alert(`Google IA Imágenes:\n${err.message}`);
+            setAiImageStatus('');
+        } finally {
+            setIsGeneratingAiImage(false);
+        }
+    };
+
+    // ========================================================================
     // DESCARGA EN PNG DE ALTA RESOLUCIÓN (UNA PLACA O TODO EL CARRUSEL)
     // ========================================================================
     const exportSlideAsPng = async (slide, indexLabel = 1) => {
@@ -1895,18 +2142,22 @@ Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "car
         off.height = currentFormat.height;
         const octx = off.getContext('2d');
 
-        // Asegurar que las imágenes del slide estén cargadas
-        for (const el of slide.elements) {
-            if (el.type === 'image' && el.src && !imageCacheRef.current[el.src]?.complete) {
+        // Asegurar que la imagen de fondo (si existe) y las capas estén cargadas
+        const sourcesToEnsure = [
+            ...(slide.bgImageSrc ? [slide.bgImageSrc] : []),
+            ...slide.elements.filter(el => el.type === 'image' && el.src).map(el => el.src)
+        ];
+        for (const src of sourcesToEnsure) {
+            if (!imageCacheRef.current[src]?.complete) {
                 await new Promise((resolve) => {
                     const im = new window.Image();
                     im.crossOrigin = 'anonymous';
                     im.onload = () => {
-                        imageCacheRef.current[el.src] = im;
+                        imageCacheRef.current[src] = im;
                         resolve();
                     };
                     im.onerror = resolve;
-                    im.src = el.src;
+                    im.src = src;
                 });
             }
         }
@@ -2112,6 +2363,45 @@ Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "car
                                     {loadingPlan ? (loadingStep || 'Generando semana...') : 'Generar Semana Completa'}
                                 </button>
                             </div>
+                        </div>
+
+                        {/* SELECTOR DE ENFOQUE EDITORIAL (100% VALOR ORGÁNICO VS MIX CON TALLERES) */}
+                        <div style={{ marginTop: '1rem', paddingTop: '0.9rem', borderTop: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                            <span style={{ fontSize: '0.77rem', color: '#9ca3af', fontWeight: 'bold', marginRight: '4px' }}>
+                                📚 ESTILO DEL CONTENIDO:
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => setContentStyle('pure_value')}
+                                style={{
+                                    padding: '6px 12px',
+                                    borderRadius: '7px',
+                                    border: contentStyle === 'pure_value' ? '1px solid #4ade80' : '1px solid #334155',
+                                    background: contentStyle === 'pure_value' ? 'rgba(74, 222, 128, 0.14)' : '#0b1320',
+                                    color: contentStyle === 'pure_value' ? '#4ade80' : '#cbd5e1',
+                                    fontSize: '0.79rem',
+                                    fontWeight: contentStyle === 'pure_value' ? 'bold' : 'normal',
+                                    cursor: 'pointer'
+                                }}
+                            >
+                                🌱 100% Valor Orgánico (Pura educación/cultura, cero venta)
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setContentStyle('balanced')}
+                                style={{
+                                    padding: '6px 12px',
+                                    borderRadius: '7px',
+                                    border: contentStyle === 'balanced' ? '1px solid #FFD500' : '1px solid #334155',
+                                    background: contentStyle === 'balanced' ? 'rgba(255, 213, 0, 0.15)' : '#0b1320',
+                                    color: contentStyle === 'balanced' ? '#FFD500' : '#cbd5e1',
+                                    fontSize: '0.79rem',
+                                    fontWeight: contentStyle === 'balanced' ? 'bold' : 'normal',
+                                    cursor: 'pointer'
+                                }}
+                            >
+                                ⚖️ Mix 85% Valor + 1 día difusión suave de Talleres
+                            </button>
                         </div>
 
                         {/* SELECTOR DE LOS 4 DISEÑOS DE FONDO (Ideal tanto para Banco Propio como para Gemini) */}
@@ -2820,6 +3110,24 @@ Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "car
                                     >
                                         <ImageIcon size={15} /> + Adjuntar Imagen / Foto
                                     </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const nextOpen = !showAiImagePanel;
+                                            setShowAiImagePanel(nextOpen);
+                                            if (nextOpen && !aiImagePrompt.trim()) {
+                                                suggestPromptFromActiveSlide();
+                                            }
+                                        }}
+                                        style={{
+                                            ...addBtnStyle,
+                                            background: showAiImagePanel ? '#a855f7' : 'rgba(168, 85, 247, 0.16)',
+                                            borderColor: '#c084fc',
+                                            color: showAiImagePanel ? '#ffffff' : '#e9d5ff'
+                                        }}
+                                    >
+                                        <Sparkles size={15} /> ✨ Generar Imagen con Google IA
+                                    </button>
                                     <input
                                         ref={fileInputRef}
                                         type="file"
@@ -2837,6 +3145,142 @@ Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "car
                                         💛 + Íconos Guardar / Like
                                     </button>
                                 </div>
+
+                                {/* PANEL DESPLEGABLE DE GENERACIÓN DE IMÁGENES CON GOOGLE IA */}
+                                {showAiImagePanel && (
+                                    <div style={{
+                                        marginTop: '12px',
+                                        padding: '12px',
+                                        borderRadius: '10px',
+                                        background: '#0b1320',
+                                        border: '1px solid rgba(192, 132, 252, 0.45)',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: '10px'
+                                    }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+                                            <span style={{ fontSize: '0.82rem', fontWeight: 'bold', color: '#e9d5ff' }}>
+                                                ✨ Generador de Imágenes Google IA (usa tu API Key de Google AI Studio)
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={suggestPromptFromActiveSlide}
+                                                style={{ background: 'rgba(255,213,0,0.14)', border: '1px solid rgba(255,213,0,0.45)', color: '#FFD500', borderRadius: '6px', padding: '4px 10px', fontSize: '0.75rem', fontWeight: 'bold', cursor: 'pointer' }}
+                                            >
+                                                💡 Sugerir idea según el texto de esta placa
+                                            </button>
+                                        </div>
+
+                                        {!geminiKey.trim() && (
+                                            <input
+                                                type="password"
+                                                value={geminiKey}
+                                                onChange={(e) => {
+                                                    setGeminiKey(e.target.value);
+                                                    if (typeof window !== 'undefined') {
+                                                        localStorage.setItem('rooster_gemini_api_key', e.target.value.trim());
+                                                    }
+                                                }}
+                                                placeholder="Pegá primero tu API Key de Google AI Studio (AIzaSy...)"
+                                                style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', background: '#152033', border: '1px solid #38bdf8', color: 'white', fontSize: '0.82rem' }}
+                                            />
+                                        )}
+
+                                        <textarea
+                                            rows={2}
+                                            value={aiImagePrompt}
+                                            onChange={(e) => setAiImagePrompt(e.target.value)}
+                                            placeholder="Describí la foto o ilustración artística que querés generar (ej: Manos modelando una taza de cerámica en estudio oscuro con luz cálida lateral)..."
+                                            style={{ width: '100%', padding: '8px 10px', borderRadius: '7px', background: '#152033', border: '1px solid #334155', color: 'white', fontSize: '0.83rem', resize: 'vertical' }}
+                                        />
+
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                                            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setAiImagePlacement('background')}
+                                                    style={{
+                                                        padding: '5px 10px',
+                                                        borderRadius: '6px',
+                                                        border: aiImagePlacement === 'background' ? '1px solid #c084fc' : '1px solid #334155',
+                                                        background: aiImagePlacement === 'background' ? 'rgba(192,132,252,0.2)' : '#152033',
+                                                        color: aiImagePlacement === 'background' ? '#f3e8ff' : '#9ca3af',
+                                                        fontSize: '0.76rem',
+                                                        fontWeight: 'bold',
+                                                        cursor: 'pointer'
+                                                    }}
+                                                >
+                                                    🌌 Como Fondo Oscurecido (detrás del texto)
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setAiImagePlacement('layer')}
+                                                    style={{
+                                                        padding: '5px 10px',
+                                                        borderRadius: '6px',
+                                                        border: aiImagePlacement === 'layer' ? '1px solid #c084fc' : '1px solid #334155',
+                                                        background: aiImagePlacement === 'layer' ? 'rgba(192,132,252,0.2)' : '#152033',
+                                                        color: aiImagePlacement === 'layer' ? '#f3e8ff' : '#9ca3af',
+                                                        fontSize: '0.76rem',
+                                                        fontWeight: 'bold',
+                                                        cursor: 'pointer'
+                                                    }}
+                                                >
+                                                    🖼️ Como Imagen / Ilustración movible
+                                                </button>
+                                            </div>
+
+                                            <button
+                                                type="button"
+                                                disabled={isGeneratingAiImage}
+                                                onClick={handleGenerateGoogleImage}
+                                                style={{
+                                                    padding: '8px 16px',
+                                                    borderRadius: '8px',
+                                                    border: 'none',
+                                                    background: '#a855f7',
+                                                    color: 'white',
+                                                    fontWeight: '800',
+                                                    fontSize: '0.82rem',
+                                                    cursor: 'pointer',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    gap: '6px'
+                                                }}
+                                            >
+                                                <Sparkles size={15} />
+                                                {isGeneratingAiImage ? 'Generando imagen...' : 'Generar e Insertar'}
+                                            </button>
+                                        </div>
+
+                                        {aiImageStatus && (
+                                            <span style={{ fontSize: '0.77rem', color: '#d8b4fe' }}>{aiImageStatus}</span>
+                                        )}
+
+                                        {activeSlide?.bgImageSrc && (
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', paddingTop: '6px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                                                <label style={{ fontSize: '0.77rem', color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                    Oscurecer imagen de fondo ({Math.round((activeSlide.bgImageDim ?? 0.58) * 100)}%):
+                                                    <input
+                                                        type="range"
+                                                        min="0"
+                                                        max="88"
+                                                        value={Math.round((activeSlide.bgImageDim ?? 0.58) * 100)}
+                                                        onChange={(e) => updateActiveSlide(sl => ({ ...sl, bgImageDim: Number(e.target.value) / 100 }))}
+                                                        style={{ width: '100px' }}
+                                                    />
+                                                </label>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => updateActiveSlide(sl => ({ ...sl, bgImageSrc: null }))}
+                                                    style={{ background: 'none', border: '1px solid #ef4444', color: '#fca5a5', borderRadius: '6px', padding: '4px 9px', fontSize: '0.74rem', cursor: 'pointer' }}
+                                                >
+                                                    🗑️ Quitar imagen de fondo
+                                                </button>
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
                             </div>
 
                             {/* 2. INSPECTOR DEL ELEMENTO SELECCIONADO */}
