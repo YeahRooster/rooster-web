@@ -33,6 +33,26 @@
     font-size: 1.2rem;
 }
 
+.socials {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    margin-top: 0.5rem;
+}
+
+.socialLink {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--white);
+    text-decoration: none;
+    transition: color 0.2s ease;
+}
+
+.socialLink:hover {
+    color: var(--rooster-yellow);
+}
+
 .copyright {
     text-align: center;
     margin-top: 3rem;
