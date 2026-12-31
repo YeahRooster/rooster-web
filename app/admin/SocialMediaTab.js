@@ -380,6 +380,18 @@ export default function SocialMediaTab() {
     const elementBoundsRef = useRef({}); // Guarda bounding boxes para selección/drag/rotate/scale
     const dragStateRef = useRef(null);
     const currentStrokeRef = useRef(null);
+    const layerClipboardRef = useRef(null); // { element, wasCut, pasteCount }
+    const undoStackRef = useRef([]);
+    const lastPasteHandledRef = useRef(0);
+    const [hasClipboardLayer, setHasClipboardLayer] = useState(false);
+    const [shortcutToast, setShortcutToast] = useState('');
+
+    const showToast = useCallback((msg) => {
+        setShortcutToast(msg);
+        setTimeout(() => {
+            setShortcutToast(prev => (prev === msg ? '' : prev));
+        }, 2600);
+    }, []);
 
     const currentFormat = FORMATS[formatKey] || FORMATS.feed;
     const activeSlide = slides[activeSlideIdx] || slides[0];
@@ -462,26 +474,91 @@ export default function SocialMediaTab() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // Soporte para pegar imágenes desde el portapapeles (Ctrl+V) en el editor
+    // Soporte completo para Atajos de Windows (Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+Z, Ctrl+D, Supr) y pegado de imágenes externas
     useEffect(() => {
         if (subTab !== 'editor') return;
+
+        const isTypingInField = () => {
+            const el = document.activeElement;
+            if (!el) return false;
+            const tag = el.tagName;
+            return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+        };
+
         const onPaste = (e) => {
-            const activeTag = document.activeElement?.tagName;
-            if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+            if (isTypingInField()) return;
             const items = e.clipboardData?.items;
-            if (!items) return;
-            for (const item of items) {
-                if (item.type.startsWith('image/')) {
-                    const file = item.getAsFile();
-                    if (file) handleImageFile(file);
-                    break;
+            if (items) {
+                for (const item of items) {
+                    if (item.type.startsWith('image/')) {
+                        const file = item.getAsFile();
+                        if (file) {
+                            lastPasteHandledRef.current = Date.now();
+                            e.preventDefault();
+                            handleImageFile(file);
+                            showToast('🖼️ Imagen externa pegada desde el portapapeles');
+                            return;
+                        }
+                    }
+                }
+            }
+
+            // Si no había imagen nueva externa en Windows, pegar la capa copiada/cortada de Rooster arriba de todo
+            if (layerClipboardRef.current) {
+                lastPasteHandledRef.current = Date.now();
+                e.preventDefault();
+                pasteClipboardLayer();
+            }
+        };
+
+        const onKeyDown = (e) => {
+            if (isTypingInField()) return;
+            const key = (e.key || '').toLowerCase();
+            const isMod = e.ctrlKey || e.metaKey;
+
+            if (isMod && key === 'c') {
+                if (selectedElId) {
+                    e.preventDefault();
+                    copySelectedLayer();
+                }
+            } else if (isMod && key === 'x') {
+                if (selectedElId) {
+                    e.preventDefault();
+                    cutSelectedLayer();
+                }
+            } else if (isMod && key === 'v') {
+                // Damos 45ms para que el evento nativo 'paste' verifique si hay una captura externa en Windows;
+                // si no disparó 'paste', pegamos directamente la capa interna de Rooster.
+                const triggerTime = Date.now();
+                setTimeout(() => {
+                    if (Date.now() - lastPasteHandledRef.current > 80 && lastPasteHandledRef.current < triggerTime && layerClipboardRef.current) {
+                        pasteClipboardLayer();
+                    }
+                }, 45);
+            } else if (isMod && key === 'd') {
+                if (selectedElId) {
+                    e.preventDefault();
+                    duplicateSelectedLayer();
+                }
+            } else if (isMod && key === 'z') {
+                e.preventDefault();
+                undoLastAction();
+            } else if (e.key === 'Delete' || e.key === 'Backspace') {
+                if (selectedElId) {
+                    e.preventDefault();
+                    deleteSelectedLayer();
                 }
             }
         };
+
         window.addEventListener('paste', onPaste);
-        return () => window.removeEventListener('paste', onPaste);
+        window.addEventListener('keydown', onKeyDown);
+        return () => {
+            window.removeEventListener('paste', onPaste);
+            window.removeEventListener('keydown', onKeyDown);
+        };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [subTab, activeSlideIdx, formatKey]);
+    }, [subTab, activeSlideIdx, formatKey, selectedElId, activeSlide]);
 
     // ========================================================================
     // GENERACIÓN DIRECTA CON GEMINI DESDE EL NAVEGADOR (Rápida y sin límite de 10s de Vercel)
@@ -1943,12 +2020,117 @@ Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "car
         img.src = baseSrc;
     };
 
+    const pushUndoSnapshot = () => {
+        if (!activeSlide) return;
+        undoStackRef.current = [
+            ...undoStackRef.current.slice(-24),
+            {
+                slideIdx: activeSlideIdx,
+                elements: JSON.parse(JSON.stringify(activeSlide.elements || [])),
+                strokes: JSON.parse(JSON.stringify(activeSlide.strokes || []))
+            }
+        ];
+    };
+
+    const undoLastAction = () => {
+        if ((toolMode === 'draw' || toolMode === 'erase') && activeSlide?.strokes?.length > 0) {
+            updateActiveSlide(sl => ({ ...sl, strokes: sl.strokes.slice(0, -1) }));
+            showToast('↩ Trazo deshecho (Ctrl+Z)');
+            return;
+        }
+        const stack = undoStackRef.current;
+        if (stack.length === 0) return;
+        const last = stack[stack.length - 1];
+        undoStackRef.current = stack.slice(0, -1);
+        setSlides(prev => prev.map((sl, idx) => (
+            idx === last.slideIdx
+                ? { ...sl, elements: last.elements, strokes: last.strokes }
+                : sl
+        )));
+        setActiveSlideIdx(last.slideIdx);
+        setSelectedElId(null);
+        showToast('↩ Acción deshecha (Ctrl+Z)');
+    };
+
+    const copySelectedLayer = () => {
+        if (!selectedElement) return;
+        layerClipboardRef.current = {
+            element: JSON.parse(JSON.stringify(selectedElement)),
+            wasCut: false,
+            pasteCount: 0
+        };
+        setHasClipboardLayer(true);
+        if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText('__ROOSTER_LAYER__').catch(() => {});
+        }
+        showToast('📋 Copiado (Ctrl+V para pegar encima)');
+    };
+
+    const cutSelectedLayer = () => {
+        if (!selectedElement) return;
+        pushUndoSnapshot();
+        layerClipboardRef.current = {
+            element: JSON.parse(JSON.stringify(selectedElement)),
+            wasCut: true,
+            pasteCount: 0
+        };
+        setHasClipboardLayer(true);
+        if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText('__ROOSTER_LAYER__').catch(() => {});
+        }
+        updateActiveSlide(sl => ({
+            ...sl,
+            elements: sl.elements.filter(e => e.id !== selectedElement.id)
+        }));
+        setSelectedElId(null);
+        showToast('✂️ Cortado (Ctrl+V para pegarlo arriba de todo)');
+    };
+
+    const pasteClipboardLayer = () => {
+        const clip = layerClipboardRef.current;
+        if (!clip || !clip.element) return;
+        pushUndoSnapshot();
+
+        // Si acaba de cortar (Ctrl+X), el primer Ctrl+V lo pega exactamente en su misma posición pero ARRIBA de todas las capas!
+        const offset = (clip.wasCut && clip.pasteCount === 0) ? 0 : 28 * ((clip.pasteCount % 5) + 1);
+        const pasted = {
+            ...JSON.parse(JSON.stringify(clip.element)),
+            id: makeId(clip.element.type),
+            x: clip.element.x + offset,
+            y: clip.element.y + offset
+        };
+        clip.pasteCount += 1;
+
+        updateActiveSlide(sl => ({
+            ...sl,
+            elements: [...sl.elements, pasted]
+        }));
+        setSelectedElId(pasted.id);
+        setToolMode('select');
+        showToast('📥 Pegado en la capa superior');
+    };
+
     const moveLayerOrder = (direction) => {
         if (!selectedElId) return;
+        pushUndoSnapshot();
         updateActiveSlide(sl => {
             const arr = [...sl.elements];
             const idx = arr.findIndex(e => e.id === selectedElId);
             if (idx === -1) return sl;
+
+            if (direction === 'front') {
+                const [item] = arr.splice(idx, 1);
+                arr.push(item);
+                showToast('⏫ Enviado arriba de todo');
+                return { ...sl, elements: arr };
+            }
+            if (direction === 'back') {
+                const [item] = arr.splice(idx, 1);
+                arr.unshift(item);
+                showToast('⏬ Enviado atrás de todo');
+                return { ...sl, elements: arr };
+            }
+
             const targetIdx = direction === 'up' ? idx + 1 : idx - 1;
             if (targetIdx < 0 || targetIdx >= arr.length) return sl;
             const temp = arr[idx];
@@ -1960,6 +2142,7 @@ Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "car
 
     const duplicateSelectedLayer = () => {
         if (!selectedElement) return;
+        pushUndoSnapshot();
         const copy = {
             ...selectedElement,
             id: makeId(selectedElement.type),
@@ -1968,15 +2151,18 @@ Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "car
         };
         updateActiveSlide(sl => ({ ...sl, elements: [...sl.elements, copy] }));
         setSelectedElId(copy.id);
+        showToast('📑 Capa duplicada');
     };
 
     const deleteSelectedLayer = () => {
         if (!selectedElId) return;
+        pushUndoSnapshot();
         updateActiveSlide(sl => ({
             ...sl,
             elements: sl.elements.filter(e => e.id !== selectedElId)
         }));
         setSelectedElId(null);
+        showToast('🗑️ Capa eliminada (Ctrl+Z para deshacer)');
     };
 
     // ========================================================================
@@ -3079,6 +3265,22 @@ Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "car
                                 </div>
                             )}
 
+                            {/* Aviso flotante de atajos (Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+Z) */}
+                            {shortcutToast && (
+                                <div style={{
+                                    marginBottom: '8px',
+                                    padding: '5px 12px',
+                                    borderRadius: '999px',
+                                    background: 'rgba(255, 213, 0, 0.16)',
+                                    border: '1px solid rgba(255, 213, 0, 0.5)',
+                                    color: '#FFD500',
+                                    fontSize: '0.78rem',
+                                    fontWeight: 'bold'
+                                }}>
+                                    {shortcutToast}
+                                </div>
+                            )}
+
                             {/* EL CANVAS HD */}
                             <div style={{
                                 width: '100%',
@@ -3378,14 +3580,30 @@ Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "car
                                         <h4 style={{ margin: 0, color: '#FFD500', fontSize: '0.95rem' }}>
                                             ✏️ Editando: {selectedElement.type === 'text' ? 'Texto' : (selectedElement.type === 'image' ? (selectedElement.label || 'Imagen') : 'Elemento Gráfico')}
                                         </h4>
-                                        <div style={{ display: 'flex', gap: '5px' }}>
+                                        <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                                            <button type="button" onClick={cutSelectedLayer} title="Cortar (Ctrl+X)" style={{ ...iconActionBtn, color: '#FFD500', borderColor: 'rgba(255,213,0,0.45)' }}>
+                                                ✂️ Cortar
+                                            </button>
+                                            <button type="button" onClick={copySelectedLayer} title="Copiar (Ctrl+C)" style={iconActionBtn}>
+                                                📋 Copiar
+                                            </button>
+                                            {hasClipboardLayer && (
+                                                <button type="button" onClick={pasteClipboardLayer} title="Pegar arriba de todo (Ctrl+V)" style={{ ...iconActionBtn, color: '#4ade80', borderColor: '#22c55e' }}>
+                                                    📥 Pegar
+                                                </button>
+                                            )}
+                                            <button type="button" onClick={() => moveLayerOrder('front')} title="Traer arriba de todas las capas" style={iconActionBtn}>
+                                                ⏫ Al Frente
+                                            </button>
+                                            <button type="button" onClick={() => moveLayerOrder('back')} title="Enviar detrás de todas las capas" style={iconActionBtn}>
+                                                ⏬ Al Fondo
+                                            </button>
                                             <button type="button" onClick={() => updateElementById(selectedElement.id, { x: currentFormat.width / 2 })} title="Centrar horizontalmente" style={iconActionBtn}>
                                                 Centrar
                                             </button>
-                                            <button type="button" onClick={() => moveLayerOrder('up')} title="Traer adelante" style={iconActionBtn}><ArrowUp size={14} /></button>
-                                            <button type="button" onClick={() => moveLayerOrder('down')} title="Enviar atrás" style={iconActionBtn}><ArrowDown size={14} /></button>
-                                            <button type="button" onClick={duplicateSelectedLayer} title="Duplicar" style={iconActionBtn}><Copy size={14} /></button>
-                                            <button type="button" onClick={deleteSelectedLayer} title="Eliminar" style={{ ...iconActionBtn, color: '#f87171', borderColor: '#ef4444' }}><Trash2 size={14} /></button>
+                                            <button type="button" onClick={() => moveLayerOrder('up')} title="Subir 1 capa" style={iconActionBtn}><ArrowUp size={14} /></button>
+                                            <button type="button" onClick={() => moveLayerOrder('down')} title="Bajar 1 capa" style={iconActionBtn}><ArrowDown size={14} /></button>
+                                            <button type="button" onClick={deleteSelectedLayer} title="Eliminar (Supr)" style={{ ...iconActionBtn, color: '#f87171', borderColor: '#ef4444' }}><Trash2 size={14} /></button>
                                         </div>
                                     </div>
 
@@ -3586,8 +3804,28 @@ Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "car
                                     )}
                                 </div>
                             ) : (
-                                <div style={{ ...panelCardStyle, color: '#9ca3af', fontSize: '0.85rem' }}>
-                                    👆 Tocá cualquier texto, logo o foto dentro de la placa para editar su contenido, color, tamaño, rotación o quitarle el fondo.
+                                <div style={{ ...panelCardStyle, color: '#9ca3af', fontSize: '0.84rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                                    <span>
+                                        👆 Tocá cualquier texto, logo o imagen para editarlo. Atajos activos: <code>Ctrl+C</code> (copiar), <code>Ctrl+X</code> (cortar), <code>Ctrl+V</code> (pegar arriba), <code>Ctrl+Z</code> (deshacer) y <code>Supr</code>.
+                                    </span>
+                                    {hasClipboardLayer && (
+                                        <button
+                                            type="button"
+                                            onClick={pasteClipboardLayer}
+                                            style={{
+                                                padding: '6px 12px',
+                                                borderRadius: '7px',
+                                                background: 'rgba(74, 222, 128, 0.16)',
+                                                border: '1px solid #4ade80',
+                                                color: '#4ade80',
+                                                fontWeight: 'bold',
+                                                fontSize: '0.8rem',
+                                                cursor: 'pointer'
+                                            }}
+                                        >
+                                            📥 Pegar Arriba (Ctrl+V)
+                                        </button>
+                                    )}
                                 </div>
                             )}
 
