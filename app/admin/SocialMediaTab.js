@@ -326,6 +326,8 @@ export default function SocialMediaTab() {
     const [contentStyle, setContentStyle] = useState('pure_value'); // 'pure_value' | 'balanced'
     const [plannerBgMode, setPlannerBgMode] = useState('alternate'); // 'alternate' | 'waves' | 'frame' | 'strokes' | 'sketch'
     const [geminiKey, setGeminiKey] = useState('');
+    const [keyMemorized, setKeyMemorized] = useState(false);
+    const [isSavingKey, setIsSavingKey] = useState(false);
     const [showKeyInput, setShowKeyInput] = useState(false);
     const [weekFocus, setWeekFocus] = useState('');
     const [weekSeed, setWeekSeed] = useState(0);
@@ -383,11 +385,40 @@ export default function SocialMediaTab() {
     const activeSlide = slides[activeSlideIdx] || slides[0];
     const selectedElement = activeSlide?.elements.find(e => e.id === selectedElId) || null;
 
-    // Cargar clave guardada de Gemini y esperar fuentes Google
+    // Guardar clave y motor preferido permanentemente en Supabase + navegador
+    const persistSocialSettings = useCallback(async (keyToSave, engineToSave) => {
+        const clean = (keyToSave || '').trim();
+        if (typeof window !== 'undefined' && clean) {
+            localStorage.setItem('rooster_gemini_api_key', clean);
+        }
+        try {
+            setIsSavingKey(true);
+            const res = await fetch('/api/v2/admin/social-settings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    ...(keyToSave !== undefined ? { geminiApiKey: clean } : {}),
+                    ...(engineToSave !== undefined ? { preferredEngine: engineToSave } : {})
+                })
+            });
+            const data = await res.json();
+            if (data.status === 'success') {
+                setKeyMemorized(Boolean(data.hasKey));
+                if (clean) setShowKeyInput(false);
+            }
+        } catch (err) {
+            console.error('Error guardando configuración social:', err);
+        } finally {
+            setIsSavingKey(false);
+        }
+    }, []);
+
+    // Cargar clave memorizada en Supabase (compartida entre dominios y dispositivos) + esperar fuentes Google
     useEffect(() => {
+        let localKey = '';
         if (typeof window !== 'undefined') {
-            const savedKey = localStorage.getItem('rooster_gemini_api_key') || '';
-            if (savedKey) setGeminiKey(savedKey);
+            localKey = (localStorage.getItem('rooster_gemini_api_key') || '').trim();
+            if (localKey) setGeminiKey(localKey);
 
             if (document.fonts && document.fonts.ready) {
                 document.fonts.ready.then(() => {
@@ -397,7 +428,31 @@ export default function SocialMediaTab() {
                 setFontsLoaded(true);
             }
         }
-    }, []);
+
+        // Sincronizar con la bóveda privada en Supabase para no volver a pedirla nunca más
+        (async () => {
+            try {
+                const res = await fetch('/api/v2/admin/social-settings', { cache: 'no-store' });
+                const data = await res.json();
+                if (data.status === 'success') {
+                    if (data.hasKey && data.geminiApiKey) {
+                        setGeminiKey(data.geminiApiKey);
+                        setKeyMemorized(true);
+                        setShowKeyInput(false);
+                        if (data.preferredEngine) setEngineMode(data.preferredEngine);
+                        if (typeof window !== 'undefined') {
+                            localStorage.setItem('rooster_gemini_api_key', data.geminiApiKey);
+                        }
+                    } else if (localKey) {
+                        // Si ya estaba en este navegador pero aún no en el servidor, memorizarla automáticamente
+                        await persistSocialSettings(localKey, 'gemini');
+                    }
+                }
+            } catch (_) {
+                // Ignorar error de red inicial
+            }
+        })();
+    }, [persistSocialSettings]);
 
     // Generar una primera semana por defecto al abrir si está vacía
     useEffect(() => {
@@ -571,8 +626,8 @@ Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "car
 
         try {
             const cleanKey = (geminiKey || '').trim();
-            if (cleanKey && typeof window !== 'undefined') {
-                localStorage.setItem('rooster_gemini_api_key', cleanKey);
+            if (cleanKey) {
+                persistSocialSettings(cleanKey, useMode);
             }
 
             // Si eligió Gemini IA y tiene su clave en el navegador, llamamos directo a Google desde el navegador:
@@ -1954,138 +2009,145 @@ Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "car
 
     const handleGenerateGoogleImage = async () => {
         const cleanKey = (geminiKey || '').trim();
-        if (!cleanKey) {
-            alert('Para generar imágenes con Google IA, primero pegá tu API Key de Google AI Studio en el recuadro de clave.');
-            return;
-        }
-        const cleanPrompt = (aiImagePrompt || '').trim();
+        let cleanPrompt = (aiImagePrompt || '').trim();
         if (!cleanPrompt) {
             suggestPromptFromActiveSlide();
-            alert('Te escribimos una sugerencia automática basada en tu placa. Revisala y volvé a tocar "Generar Imagen".');
+            alert('Te escribimos una sugerencia automática basada en tu placa. Revisala y volvé a tocar "Generar e Insertar".');
             return;
         }
 
-        if (typeof window !== 'undefined') {
-            localStorage.setItem('rooster_gemini_api_key', cleanKey);
+        if (cleanKey) {
+            persistSocialSettings(cleanKey, undefined);
         }
 
         setIsGeneratingAiImage(true);
-        setAiImageStatus('Consultando modelos de imagen disponibles en tu cuenta...');
+        setAiImageStatus('Preparando generación artística...');
 
         try {
-            const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(cleanKey)}`);
-            const listData = await listRes.json();
-            if (!listRes.ok) {
-                throw new Error(listData?.error?.message || 'No se pudo validar tu API Key de Google');
-            }
-
-            const allModels = listData?.models || [];
-
-            // 1) Modelos Gemini con generación nativa de imagen (:generateContent)
-            const geminiImgModels = allModels
-                .filter(m => {
-                    const n = (m?.name || '').toLowerCase();
-                    const methods = m?.supportedGenerationMethods || [];
-                    return n.includes('gemini') && n.includes('image') && methods.includes('generateContent');
-                })
-                .map(m => m.name.replace(/^models\//, ''));
-
-            // Ordenar priorizando flash-image (suele tener cuota gratuita en AI Studio)
-            geminiImgModels.sort((a, b) => {
-                const sa = (a.includes('flash') ? 20 : 0) + (a.includes('2.5') || a.includes('3') ? 10 : 0);
-                const sb = (b.includes('flash') ? 20 : 0) + (b.includes('2.5') || b.includes('3') ? 10 : 0);
-                return sb - sa;
-            });
-
-            // 2) Modelos Imagen dedicados (:predict)
-            const imagenModels = allModels
-                .filter(m => {
-                    const n = (m?.name || '').toLowerCase();
-                    const methods = m?.supportedGenerationMethods || [];
-                    return n.startsWith('models/imagen-') && methods.includes('predict');
-                })
-                .map(m => m.name.replace(/^models\//, ''));
-
-            const fullPrompt = `${cleanPrompt}. Importante: composición artística limpia, sin ningún texto escrito, sin letras ni marcas de agua.`;
             let generatedDataUrl = null;
-            let lastErrorMsg = null;
+            let usedEngineLabel = 'IA';
+            let englishArtPrompt = cleanPrompt;
 
-            // Intentar primero con modelos Gemini Image (:generateContent)
-            for (const gModel of geminiImgModels) {
-                setAiImageStatus(`Generando arte con ${gModel}...`);
-                for (const modalities of [['TEXT', 'IMAGE'], ['IMAGE']]) {
-                    try {
-                        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${encodeURIComponent(cleanKey)}`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                contents: [{ parts: [{ text: fullPrompt }] }],
-                                generationConfig: {
-                                    responseModalities: modalities
+            // PASO 1: Si tiene API Key de Google, intentar primero si su cuenta tiene cuota activa en Google Image,
+            // y si su plan gratuito de Google tiene limit: 0 en imágenes (muy común sin tarjeta vinculada),
+            // usar Gemini Texto (que SÍ es gratis en su API Key) para potenciar el prompt y generar gratis con Flux Art IA!
+            if (cleanKey) {
+                try {
+                    const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(cleanKey)}`);
+                    const listData = await listRes.json();
+                    if (listRes.ok && Array.isArray(listData?.models)) {
+                        const allModels = listData.models;
+
+                        // Intentar únicamente el modelo flash-image más liviano primero; si devuelve limit: 0 (Free Tier sin billing), saltar directo a Flux Gratis sin perder tiempo
+                        const flashImgModel = allModels
+                            .map(m => (m?.name || '').replace(/^models\//, ''))
+                            .find(n => n.includes('gemini') && n.includes('flash') && n.includes('image'));
+
+                        if (flashImgModel) {
+                            setAiImageStatus(`Verificando motor Google (${flashImgModel})...`);
+                            const gImgRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${flashImgModel}:generateContent?key=${encodeURIComponent(cleanKey)}`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    contents: [{ parts: [{ text: `${cleanPrompt}. Pure visual artwork/photography, strictly no text, no letters, no words.` }] }],
+                                    generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+                                })
+                            });
+                            if (gImgRes.ok) {
+                                const gImgData = await gImgRes.json();
+                                const imgPart = (gImgData?.candidates?.[0]?.content?.parts || []).find(p => p.inlineData?.data || p.inline_data?.data);
+                                if (imgPart) {
+                                    const inl = imgPart.inlineData || imgPart.inline_data;
+                                    generatedDataUrl = `data:${inl.mimeType || 'image/png'};base64,${inl.data}`;
+                                    usedEngineLabel = `Google ${flashImgModel}`;
                                 }
-                            })
-                        });
-                        const data = await res.json();
-                        if (!res.ok) {
-                            const msg = data?.error?.message || `HTTP ${res.status}`;
-                            if (modalities.length === 2 && /modality|modalities/i.test(msg)) continue;
-                            lastErrorMsg = `${msg} (${gModel})`;
-                            break;
+                            }
                         }
-                        const parts = data?.candidates?.[0]?.content?.parts || [];
-                        const imgPart = parts.find(p => p.inlineData?.data || p.inline_data?.data);
-                        if (imgPart) {
-                            const inline = imgPart.inlineData || imgPart.inline_data;
-                            generatedDataUrl = `data:${inline.mimeType || 'image/png'};base64,${inline.data}`;
-                            break;
-                        } else {
-                            lastErrorMsg = `${gModel} no devolvió datos de imagen`;
-                            break;
-                        }
-                    } catch (err) {
-                        lastErrorMsg = `${err.message} (${gModel})`;
-                        break;
-                    }
-                }
-                if (generatedDataUrl) break;
-            }
 
-            // Si no salió por Gemini Image, probar con modelos Imagen (:predict)
-            if (!generatedDataUrl && imagenModels.length > 0) {
-                for (const iModel of imagenModels.slice(0, 3)) {
-                    setAiImageStatus(`Generando con ${iModel}...`);
-                    try {
-                        const aspectRatio = formatKey === 'story' ? '9:16' : (formatKey === 'square' ? '1:1' : '3:4');
-                        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${iModel}:predict?key=${encodeURIComponent(cleanKey)}`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                instances: [{ prompt: fullPrompt }],
-                                parameters: { sampleCount: 1, aspectRatio }
-                            })
-                        });
-                        const data = await res.json();
-                        if (!res.ok) {
-                            lastErrorMsg = `${data?.error?.message || `HTTP ${res.status}`} (${iModel})`;
-                            continue;
+                        // Si Google Free Tier tiene limit: 0 para imágenes, usamos Gemini Flash (texto gratuito) para traducir y enriquecer el prompt artístico para Flux!
+                        if (!generatedDataUrl) {
+                            const textFlashModel = allModels
+                                .filter(m => (m?.name || '').startsWith('models/gemini-') && (m?.supportedGenerationMethods || []).includes('generateContent') && !/image|tts|audio|embedding|robotics|computer-use/i.test(m.name))
+                                .map(m => m.name.replace(/^models\//, ''))
+                                .sort((a, b) => (b.includes('flash') ? 1 : 0) - (a.includes('flash') ? 1 : 0))[0];
+
+                            if (textFlashModel) {
+                                setAiImageStatus('Optimizando dirección de arte con Gemini + generando imagen HD gratis...');
+                                const trRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${textFlashModel}:generateContent?key=${encodeURIComponent(cleanKey)}`, {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                        contents: [{
+                                            parts: [{
+                                                text: `Convert this visual description into a concise, high-end English image generation prompt (max 45 words) for an art school visual post. Emphasize atmospheric lighting, rich artistic texture, and strictly specify "no text, no typography, no watermark". Output ONLY the English prompt:\n"${cleanPrompt}"`
+                                            }]
+                                        }],
+                                        generationConfig: { temperature: 0.7, thinkingConfig: { thinkingBudget: 0 } }
+                                    })
+                                });
+                                if (trRes.ok) {
+                                    const trData = await trRes.json();
+                                    const trTxt = (trData?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join(' ').trim();
+                                    if (trTxt && trTxt.length > 12) {
+                                        englishArtPrompt = trTxt.replace(/^["']|["']$/g, '');
+                                    }
+                                }
+                            }
                         }
-                        const pred = data?.predictions?.[0];
-                        const b64 = pred?.bytesBase64Encoded || pred?.bytes_base64_encoded;
-                        if (b64) {
-                            generatedDataUrl = `data:${pred.mimeType || 'image/png'};base64,${b64}`;
-                            break;
-                        }
-                    } catch (err) {
-                        lastErrorMsg = `${err.message} (${iModel})`;
                     }
+                } catch (_) {
+                    // Si falla la consulta opcional a Gemini, continuamos directo al motor gratuito Flux
                 }
             }
 
+            // PASO 2: Motor Gratuito Sin Límites (Flux Art IA) — funciona sin tarjeta de crédito y sin límite 0 de Free Tier
             if (!generatedDataUrl) {
-                throw new Error(
-                    lastErrorMsg ||
-                    'Tu clave actual de Google AI Studio no tiene habilitados modelos gratuitos de generación de imagen en esta región (a veces Google requiere activar facturación en AI Studio para Imagen / Gemini Image).'
-                );
+                setAiImageStatus('Generando imagen artística HD gratuita (Flux IA)...');
+                const targetW = 864;
+                const targetH = formatKey === 'story' ? 1536 : (formatKey === 'square' ? 864 : 1080);
+                const randomSeed = Math.floor(Math.random() * 999999);
+                const encoded = encodeURIComponent(`${englishArtPrompt}, studio lighting, clean composition, no text, no letters, no watermark`);
+                const directFluxUrl = `https://image.pollinations.ai/prompt/${encoded}?width=${targetW}&height=${targetH}&nologo=true&model=flux&seed=${randomSeed}`;
+
+                // Intentar descarga directa en el navegador (rápida, CORS habilitado y sin timeout de servidor)
+                try {
+                    const imgRes = await fetch(directFluxUrl);
+                    if (imgRes.ok) {
+                        const blob = await imgRes.blob();
+                        if (blob.size > 1000) {
+                            generatedDataUrl = await new Promise((resolve, reject) => {
+                                const reader = new FileReader();
+                                reader.onloadend = () => resolve(reader.result);
+                                reader.onerror = reject;
+                                reader.readAsDataURL(blob);
+                            });
+                            usedEngineLabel = 'Gemini + Flux Art IA (Gratis)';
+                        }
+                    }
+                } catch (_) {
+                    // Caer al proxy del servidor si el navegador bloqueó la petición directa
+                }
+
+                // Respaldo vía nuestro servidor (/api/v2/admin/ai-image)
+                if (!generatedDataUrl) {
+                    const proxyRes = await fetch('/api/v2/admin/ai-image', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            prompt: englishArtPrompt,
+                            width: targetW,
+                            height: targetH,
+                            seed: randomSeed
+                        })
+                    });
+                    const proxyData = await proxyRes.json();
+                    if (proxyRes.ok && proxyData.status === 'success' && proxyData.dataUrl) {
+                        generatedDataUrl = proxyData.dataUrl;
+                        usedEngineLabel = 'Flux Art IA (Gratis)';
+                    } else {
+                        throw new Error(proxyData.message || 'No se pudo generar la imagen en este momento. Probá tocar "Generar e Insertar" nuevamente.');
+                    }
+                }
             }
 
             // Insertar la imagen generada según el modo elegido
@@ -2107,7 +2169,7 @@ Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "car
                         type: 'image',
                         src: generatedDataUrl,
                         originalSrc: generatedDataUrl,
-                        label: 'Imagen Google IA',
+                        label: 'Imagen Generada IA',
                         x: W / 2,
                         y: H * 0.46,
                         width: Math.round((probe.naturalWidth || 800) * scale),
@@ -2123,10 +2185,10 @@ Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "car
                 probe.src = generatedDataUrl;
             }
 
-            setAiImageStatus('¡Imagen generada y aplicada a la placa!');
-            setTimeout(() => setAiImageStatus(''), 3000);
+            setAiImageStatus(`✅ ¡Imagen creada con ${usedEngineLabel} y aplicada a la placa!`);
+            setTimeout(() => setAiImageStatus(''), 4000);
         } catch (err) {
-            alert(`Google IA Imágenes:\n${err.message}`);
+            alert(`Generador de Imágenes IA:\n${err.message}`);
             setAiImageStatus('');
         } finally {
             setIsGeneratingAiImage(false);
@@ -2284,7 +2346,10 @@ Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "car
                                 <div style={{ display: 'inline-flex', background: '#0b1320', padding: '4px', borderRadius: '10px', border: '1px solid #2d3f59' }}>
                                     <button
                                         type="button"
-                                        onClick={() => setEngineMode('smart_bank')}
+                                        onClick={() => {
+                                            setEngineMode('smart_bank');
+                                            persistSocialSettings(undefined, 'smart_bank');
+                                        }}
                                         style={{
                                             padding: '8px 14px',
                                             borderRadius: '7px',
@@ -2300,7 +2365,10 @@ Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "car
                                     </button>
                                     <button
                                         type="button"
-                                        onClick={() => setEngineMode('gemini')}
+                                        onClick={() => {
+                                            setEngineMode('gemini');
+                                            persistSocialSettings(undefined, 'gemini');
+                                        }}
                                         style={{
                                             padding: '8px 14px',
                                             borderRadius: '7px',
@@ -2436,21 +2504,23 @@ Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "car
                             ))}
                         </div>
 
-                        {/* Configuración opcional de API Key si eligió Gemini IA */}
+                        {/* Configuración permanente de API Key si eligió Gemini IA */}
                         {engineMode === 'gemini' && (
                             <div style={{ marginTop: '1rem', paddingTop: '0.9rem', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
                                     <span style={{ fontSize: '0.82rem', color: geminiKey.trim() ? '#4ade80' : '#7dd3fc' }}>
                                         {geminiKey.trim()
-                                            ? '✅ API Key de Gemini guardada en tu navegador. El sistema detecta automáticamente el modelo vigente de tu cuenta.'
-                                            : '✨ Modo Gemini IA activo. Pegá tu API Key gratuita de Google AI Studio (queda guardada automáticamente en tu navegador).'}
+                                            ? (keyMemorized
+                                                ? '🔒 API Key de Gemini memorizada permanentemente en tu cuenta (no hace falta volver a ingresarla).'
+                                                : '✅ API Key lista. Tocá "Guardar y Memorizar" para que quede grabada en todos tus dispositivos.')
+                                            : '✨ Modo Gemini IA activo. Pegá tu API Key una sola vez y tocá "Guardar y Memorizar".'}
                                     </span>
                                     <button
                                         type="button"
                                         onClick={() => setShowKeyInput(!showKeyInput)}
                                         style={{ background: 'none', border: '1px solid #38bdf8', color: '#38bdf8', padding: '4px 10px', borderRadius: '6px', cursor: 'pointer', fontSize: '0.78rem' }}
                                     >
-                                        {showKeyInput ? 'Ocultar clave' : (geminiKey.trim() ? '🔑 Cambiar API Key' : '🔑 Configurar API Key Gratuita')}
+                                        {showKeyInput ? 'Ocultar' : (geminiKey.trim() ? '🔑 Cambiar API Key' : '🔑 Configurar API Key Gratuita')}
                                     </button>
                                 </div>
                                 {(showKeyInput || !geminiKey.trim()) && (
@@ -2461,6 +2531,7 @@ Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "car
                                             onChange={(e) => {
                                                 const val = e.target.value;
                                                 setGeminiKey(val);
+                                                setKeyMemorized(false);
                                                 if (typeof window !== 'undefined') {
                                                     localStorage.setItem('rooster_gemini_api_key', val.trim());
                                                 }
@@ -2468,6 +2539,23 @@ Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "car
                                             placeholder="Pegá tu API Key de aistudio.google.com (AIzaSy...)"
                                             style={{ flex: 1, minWidth: '240px', padding: '8px 12px', borderRadius: '6px', background: '#0b1320', border: '1px solid #38bdf8', color: 'white', fontSize: '0.85rem' }}
                                         />
+                                        <button
+                                            type="button"
+                                            disabled={isSavingKey || !geminiKey.trim()}
+                                            onClick={() => persistSocialSettings(geminiKey, 'gemini')}
+                                            style={{
+                                                padding: '8px 14px',
+                                                borderRadius: '6px',
+                                                border: 'none',
+                                                background: '#10b981',
+                                                color: '#052e16',
+                                                fontWeight: '800',
+                                                fontSize: '0.82rem',
+                                                cursor: 'pointer'
+                                            }}
+                                        >
+                                            {isSavingKey ? 'Guardando...' : '💾 Guardar y Memorizar'}
+                                        </button>
                                         <a
                                             href="https://aistudio.google.com/app/apikey"
                                             target="_blank"
@@ -3160,7 +3248,7 @@ Reglas: 7 días exactos. 3 stories breves por día. Si recommendedFormat es "car
                                     }}>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
                                             <span style={{ fontSize: '0.82rem', fontWeight: 'bold', color: '#e9d5ff' }}>
-                                                ✨ Generador de Imágenes Google IA (usa tu API Key de Google AI Studio)
+                                                ✨ Generador de Imágenes IA (100% Gratis • Gemini + Flux Art HD)
                                             </span>
                                             <button
                                                 type="button"
