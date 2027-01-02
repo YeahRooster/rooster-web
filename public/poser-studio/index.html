@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20270102v2">
+  <link rel="stylesheet" href="style.css?v=20270102v3">
 
   <script type="importmap">
   {
@@ -77,8 +77,15 @@
         <div class="canvas-panel" id="canvasPanel">
           <canvas id="poserCanvas"></canvas>
 
-          <!-- Clean Magic Poser Joint Control Dots Overlay (No XYZ lines!) -->
-          <div class="joint-dots-layer" id="jointDotsLayer"></div>
+          <!-- Clean Magic Poser Joint Control Dots & Triangles + Minimal Rotation Dial -->
+          <div class="joint-dots-layer" id="jointDotsLayer">
+            <div class="rotation-dial" id="rotationDial" style="display: none;">
+              <svg viewBox="0 0 100 100" class="rotation-dial-svg">
+                <circle cx="50" cy="50" r="42" class="rotation-dial-track" />
+              </svg>
+              <div class="rotation-dial-knob" id="rotationDialKnob" title="Arrastrá alrededor del aro para girar sobre su propio eje">↻</div>
+            </div>
+          </div>
 
           <!-- Loading Overlay while sculpted human model initializes -->
           <div class="loading-overlay" id="loadingOverlay">
@@ -95,8 +102,11 @@
               ⇄ Espejar
             </button>
             <span class="gizmo-divider"></span>
-            <button type="button" class="gizmo-btn active" id="btnToggleDots" title="Mostrar u ocultar puntos de control (Tecla H)">
-              ● Puntos
+            <button type="button" class="gizmo-btn active" id="btnToggleLimits" title="Freno anatómico para evitar posturas imposibles o que se hundan los hombros">
+              🔒 Freno Anatómico
+            </button>
+            <button type="button" class="gizmo-btn active" id="btnToggleDots" title="Mostrar u ocultar controles en el cuerpo (Tecla H)">
+              ● Controles
             </button>
             <button type="button" class="gizmo-btn" id="btnToggleStudioBg" title="Alternar entre estudio claro (estilo Magic Poser) y estudio oscuro">
               ☀️ Fondo Claro
@@ -120,7 +130,7 @@
 
           <!-- Bottom Floating Help -->
           <div class="canvas-help-pill">
-            <span>🖱️ Arrastrá cualquier punto negro ● para mover manos, pies, torso o cabeza · Shift + arrastrar mueve en profundidad</span>
+            <span>🖱️ Círculos ● = arrastrar posición · Triángulos ▲ = rotar brazo/pierna (y aro ↻ para girar sobre su eje)</span>
           </div>
 
           <!-- Zoom Controls -->
@@ -598,6 +608,6 @@
 
   </main>
 
-  <script type="module" src="app.js?v=20270102v2"></script>
+  <script type="module" src="app.js?v=20270102v3"></script>
 </body>
 </html>

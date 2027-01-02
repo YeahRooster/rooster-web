@@ -298,7 +298,125 @@ html, body {
   transform: scale(1.35);
   background: var(--yellow);
   border-color: #000;
+  z-index: 5;
+}
+
+/* Triángulos ▲ estilo Magic Poser para ROTAR brazos, antebrazos, piernas y cuello/torso */
+.joint-tri {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  margin-top: -8px;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+  transition: transform 0.1s ease;
+}
+
+.joint-tri::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+}
+
+.joint-tri svg {
+  width: 15px;
+  height: 15px;
+  overflow: visible;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.55));
+}
+
+.joint-tri polygon {
+  fill: rgba(15, 18, 25, 0.92);
+  stroke: rgba(255, 255, 255, 0.65);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  transition: fill 0.12s ease, stroke 0.12s ease;
+}
+
+.joint-tri:hover {
+  transform: scale(1.25);
   z-index: 4;
+}
+
+.joint-tri:hover polygon {
+  fill: #141821;
+  stroke: #ff9f1c;
+}
+
+.joint-tri.selected polygon,
+.joint-tri.dragging polygon {
+  fill: #ff9f1c;
+  stroke: #11151e;
+}
+
+.joint-tri.dragging {
+  cursor: grabbing;
+  transform: scale(1.32);
+  z-index: 5;
+}
+
+/* Aro circular limpio y minimalista que aparece al seleccionar un Triángulo ▲ */
+.rotation-dial {
+  position: absolute;
+  width: 88px;
+  height: 88px;
+  margin-left: -44px;
+  margin-top: -44px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.rotation-dial-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.rotation-dial-track {
+  fill: none;
+  stroke: rgba(255, 159, 28, 0.88);
+  stroke-width: 3.2;
+  stroke-dasharray: 4 3;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.45));
+  pointer-events: stroke;
+  cursor: grab;
+}
+
+.rotation-dial-knob {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin-left: -11px;
+  margin-top: -11px;
+  left: 87px;
+  top: 44px;
+  border-radius: 50%;
+  background: #ff9f1c;
+  color: #0b0e14;
+  border: 1.8px solid #11151e;
+  font-size: 12px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+}
+
+.rotation-dial-knob:hover,
+.rotation-dial-knob.dragging {
+  background: var(--yellow);
+  transform: scale(1.15);
+  cursor: grabbing;
 }
 
 /* Loading Overlay */

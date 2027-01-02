@@ -32,24 +32,49 @@ const JOINT_LABELS = {
   ball_r: 'Dedos Pie Derecho'
 };
 
-// Puntos negros limpios estilo Magic Poser que aparecen sobre la figura
+// Controles sobre la figura estilo Magic Poser:
+// - shape: 'circle'   (●) = Arrastrar posición directa / IK
+// - shape: 'triangle' (▲) = Seleccionar para ROTAR miembro (abre aro limpio ↻ + arrastre rotacional)
 const CONTROL_DOT_SPECS = [
-  { bone: 'head',       mode: 'head',     offset: [0, 0.08, 0.09] },
-  { bone: 'neck_01',    mode: 'neck',     offset: [0, 0.03, 0.06] },
-  { bone: 'spine_03',   mode: 'chest',    offset: [0, 0.10, 0.12] },
-  { bone: 'pelvis',     mode: 'pelvis',   offset: [0, 0.02, 0.12], isHip: true },
-  { bone: 'clavicle_l', mode: 'clavicle', side: 'l', offset: [0.06, 0.01, 0.06] },
-  { bone: 'clavicle_r', mode: 'clavicle', side: 'r', offset: [-0.06, 0.01, 0.06] },
-  { bone: 'lowerarm_l', mode: 'elbow',    side: 'l', offset: [0, 0, 0.03] },
-  { bone: 'lowerarm_r', mode: 'elbow',    side: 'r', offset: [0, 0, 0.03] },
-  { bone: 'hand_l',     mode: 'hand_ik',  side: 'l', offset: [0, 0.03, 0.02] },
-  { bone: 'hand_r',     mode: 'hand_ik',  side: 'r', offset: [0, 0.03, 0.02] },
-  { bone: 'thigh_l',    mode: 'thigh',    side: 'l', offset: [0.02, 0.14, 0.08] },
-  { bone: 'thigh_r',    mode: 'thigh',    side: 'r', offset: [-0.02, 0.14, 0.08] },
-  { bone: 'calf_l',     mode: 'knee',     side: 'l', offset: [0, 0, 0.05] },
-  { bone: 'calf_r',     mode: 'knee',     side: 'r', offset: [0, 0, 0.05] },
-  { bone: 'foot_l',     mode: 'foot_ik',  side: 'l', offset: [0, 0.02, 0.04] },
-  { bone: 'foot_r',     mode: 'foot_ik',  side: 'r', offset: [0, 0.02, 0.04] }
+  // Rotación de Cabeza, Cuello y Pecho (▲)
+  { id: 'tri_head',      bone: 'head',       shape: 'triangle', mode: 'rot_head',     offset: [0, 0.09, 0.095], label: 'Rotar Cabeza' },
+  { id: 'tri_neck',      bone: 'neck_01',    shape: 'triangle', mode: 'rot_neck',     offset: [0, 0.035, 0.065], label: 'Rotar Cuello' },
+  { id: 'tri_chest',     bone: 'spine_03',   shape: 'triangle', mode: 'rot_chest',    offset: [0, 0.11, 0.125], label: 'Rotar Pecho / Torso' },
+
+  // Cadera central (● mover cuerpo)
+  { id: 'dot_pelvis',    bone: 'pelvis',     shape: 'circle',   mode: 'pelvis',       offset: [0, 0.02, 0.125], isHip: true, label: 'Mover Cadera / Cuerpo' },
+
+  // Hombros (● ubicados sobre el deltoides, con freno estricto para que NUNCA se hunda el brazo)
+  { id: 'dot_sh_l',      bone: 'clavicle_l', anchorBone: 'upperarm_l', shape: 'circle', mode: 'shoulder_shrug', side: 'l', offset: [0.015, 0.02, 0.05], label: 'Hombro Izquierdo (con tope anatómico)' },
+  { id: 'dot_sh_r',      bone: 'clavicle_r', anchorBone: 'upperarm_r', shape: 'circle', mode: 'shoulder_shrug', side: 'r', offset: [-0.015, 0.02, 0.05], label: 'Hombro Derecho (con tope anatómico)' },
+
+  // Triángulos ▲ en mitad del Brazo para ROTAR el brazo (igual que Magic Poser)
+  { id: 'tri_uarm_l',    bone: 'upperarm_l', midTargetBone: 'lowerarm_l', lerp: 0.48, shape: 'triangle', mode: 'rot_limb', side: 'l', offset: [0, 0, 0.048], label: 'Rotar Brazo Izquierdo' },
+  { id: 'tri_uarm_r',    bone: 'upperarm_r', midTargetBone: 'lowerarm_r', lerp: 0.48, shape: 'triangle', mode: 'rot_limb', side: 'r', offset: [0, 0, 0.048], label: 'Rotar Brazo Derecho' },
+
+  // Codos (● mover codo)
+  { id: 'dot_elbow_l',   bone: 'lowerarm_l', shape: 'circle',   mode: 'elbow',        side: 'l', offset: [0, 0, 0.032], label: 'Mover Codo Izquierdo' },
+  { id: 'dot_elbow_r',   bone: 'lowerarm_r', shape: 'circle',   mode: 'elbow',        side: 'r', offset: [0, 0, 0.032], label: 'Mover Codo Derecho' },
+
+  // Triángulos ▲ en Antebrazo para girar palma / objetos (espada, linterna, arma)
+  { id: 'tri_farm_l',    bone: 'lowerarm_l', midTargetBone: 'hand_l', lerp: 0.56, shape: 'triangle', mode: 'rot_forearm', side: 'l', offset: [0, 0, 0.038], label: 'Girar Antebrazo / Palma Izquierda' },
+  { id: 'tri_farm_r',    bone: 'lowerarm_r', midTargetBone: 'hand_r', lerp: 0.56, shape: 'triangle', mode: 'rot_forearm', side: 'r', offset: [0, 0, 0.038], label: 'Girar Antebrazo / Palma Derecha' },
+
+  // Muñecas / Manos (● mover mano con IK completo)
+  { id: 'dot_hand_l',    bone: 'hand_l',     shape: 'circle',   mode: 'hand_ik',      side: 'l', offset: [0, 0.025, 0.025], label: 'Mover Mano Izquierda' },
+  { id: 'dot_hand_r',    bone: 'hand_r',     shape: 'circle',   mode: 'hand_ik',      side: 'r', offset: [0, 0.025, 0.025], label: 'Mover Mano Derecha' },
+
+  // Triángulos ▲ en mitad del Muslo para ROTAR la pierna (igual que Magic Poser)
+  { id: 'tri_thigh_l',   bone: 'thigh_l',    midTargetBone: 'calf_l', lerp: 0.46, shape: 'triangle', mode: 'rot_limb', side: 'l', offset: [0, 0, 0.068], label: 'Rotar Pierna / Muslo Izquierdo' },
+  { id: 'tri_thigh_r',   bone: 'thigh_r',    midTargetBone: 'calf_r', lerp: 0.46, shape: 'triangle', mode: 'rot_limb', side: 'r', offset: [0, 0, 0.068], label: 'Rotar Pierna / Muslo Derecho' },
+
+  // Rodillas (● mover rodilla)
+  { id: 'dot_knee_l',    bone: 'calf_l',     shape: 'circle',   mode: 'knee',         side: 'l', offset: [0, 0, 0.05], label: 'Mover Rodilla Izquierda' },
+  { id: 'dot_knee_r',    bone: 'calf_r',     shape: 'circle',   mode: 'knee',         side: 'r', offset: [0, 0, 0.05], label: 'Mover Rodilla Derecha' },
+
+  // Tobillos / Pies (● mover pie con IK completo)
+  { id: 'dot_foot_l',    bone: 'foot_l',     shape: 'circle',   mode: 'foot_ik',      side: 'l', offset: [0, 0.02, 0.04], label: 'Mover Pie Izquierdo' },
+  { id: 'dot_foot_r',    bone: 'foot_r',     shape: 'circle',   mode: 'foot_ik',      side: 'r', offset: [0, 0.02, 0.04], label: 'Mover Pie Derecho' }
 ];
 
 const BODY_PRESETS = {
@@ -654,6 +679,33 @@ function solveTwoBoneIK(rootBone, midBone, endBone, targetWorld, fallbackPoleWor
 }
 
 /**
+ * Descompone un cuaternión delta local alrededor del eje longitudinal +Y del hueso en Swing * Twist,
+ * limita el giro axial (twist) en grados [minTwistDeg, maxTwistDeg] y devuelve el cuaternión resultante.
+ */
+function clampLocalTwistAroundY(restQuat, currentQuat, minTwistDeg, maxTwistDeg) {
+  const qDelta = restQuat.clone().invert().multiply(currentQuat);
+  // Proyección del giro sobre (0, 1, 0)
+  const twistLen = Math.hypot(qDelta.y, qDelta.w);
+  let qTwist = new THREE.Quaternion();
+  if (twistLen > 1e-6) {
+    qTwist.set(0, qDelta.y / twistLen, 0, qDelta.w / twistLen);
+  }
+  const qSwing = qDelta.clone().multiply(qTwist.clone().invert());
+
+  let twistAngle = 2 * Math.atan2(qTwist.y, qTwist.w);
+  if (twistAngle > Math.PI) twistAngle -= Math.PI * 2;
+  if (twistAngle < -Math.PI) twistAngle += Math.PI * 2;
+
+  const clampedRad = THREE.MathUtils.clamp(
+    twistAngle,
+    THREE.MathUtils.degToRad(minTwistDeg),
+    THREE.MathUtils.degToRad(maxTwistDeg)
+  );
+  const qTwistClamped = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), clampedRad);
+  return restQuat.clone().multiply(qSwing).multiply(qTwistClamped);
+}
+
+/**
  * Rota parentBone para que childBone apunte directamente hacia targetWorld
  */
 function aimBoneAtWorldPoint(parentBone, childBone, targetWorld) {
@@ -838,6 +890,152 @@ class OrganicHumanCharacter {
       Math.round(THREE.MathUtils.radToDeg(e.y)),
       Math.round(THREE.MathUtils.radToDeg(e.z))
     ];
+  }
+
+  /**
+   * FRENO ANATÓMICO HUMANO: Evita que los hombros se hundan en el pecho,
+   * que codos o rodillas se doblen al revés o que extremidades y cuello den giros irreales.
+   */
+  applyAnatomicalLimits(enabled = true) {
+    if (!enabled) return;
+
+    const clampCharBox = (boneName, minX, maxX, minY, maxY, minZ, maxZ) => {
+      if (!this.bones[boneName]) return;
+      const q = this.getBoneCharQuat(boneName);
+      const e = new THREE.Euler().setFromQuaternion(q, 'XYZ');
+      const cx = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(e.x), minX, maxX);
+      const cy = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(e.y), minY, maxY);
+      const cz = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(e.z), minZ, maxZ);
+      this.setBoneCharEulerDeg(boneName, cx, cy, cz);
+    };
+
+    // 1) Clavículas: tope firme para que el hombro JAMÁS se hunda hacia las costillas
+    clampCharBox('clavicle_l', -12, 12, -18, 18, -6, 22);
+    clampCharBox('clavicle_r', -12, 12, -18, 18, -22, 6);
+
+    // 2) Columna vertebral, cuello y cabeza
+    clampCharBox('spine_01', -18, 28, -22, 22, -18, 18);
+    clampCharBox('spine_02', -16, 24, -20, 20, -16, 16);
+    clampCharBox('spine_03', -16, 24, -22, 22, -18, 18);
+    clampCharBox('neck_01',  -25, 30, -28, 28, -20, 20);
+    clampCharBox('head',     -38, 42, -58, 58, -26, 26);
+
+    // 3) Brazos (Hombros): limitar torsión axial y evitar que el húmero se meta dentro de las costillas
+    this.root.updateMatrixWorld(true);
+    ['l', 'r'].forEach((s) => {
+      const sideSign = s === 'l' ? 1 : -1;
+      const uArm = this.bones[`upperarm_${s}`];
+      const lArm = this.bones[`lowerarm_${s}`];
+      const chest = this.bones.spine_03;
+      if (uArm && lArm && chest) {
+        uArm.quaternion.copy(clampLocalTwistAroundY(uArm.userData.restLocalQuat, uArm.quaternion, -85, 95));
+        uArm.updateMatrixWorld(true);
+
+        // Verificar dirección del brazo en el espacio del pecho (anti-hundimiento en costillas y espalda)
+        const pShoulder = chest.worldToLocal(uArm.getWorldPosition(new THREE.Vector3()));
+        const pElbow = chest.worldToLocal(lArm.getWorldPosition(new THREE.Vector3()));
+        const dir = pElbow.clone().sub(pShoulder);
+        const len = dir.length();
+        if (len > 1e-4) {
+          dir.divideScalar(len);
+          let corrected = false;
+          // Tope trasero natural (~50° detrás de la espalda)
+          if (dir.z < -0.76) {
+            dir.z = -0.76;
+            corrected = true;
+          }
+          // Tope contra las costillas laterales cuando el brazo baja y no está cruzando por delante del pecho
+          if (dir.y < 0.08 && dir.z < 0.25 && sideSign * dir.x < -0.06) {
+            dir.x = sideSign * -0.06;
+            corrected = true;
+          }
+          if (corrected) {
+            dir.normalize();
+            const fixedWorldTarget = chest.localToWorld(pShoulder.clone().addScaledVector(dir, len));
+            aimBoneAtWorldPoint(uArm, lArm, fixedWorldTarget);
+            uArm.quaternion.copy(clampLocalTwistAroundY(uArm.userData.restLocalQuat, uArm.quaternion, -85, 95));
+            uArm.updateMatrixWorld(true);
+          }
+        }
+      }
+
+      // 4) Codos: bisagra pura en +X (sin doblarse al revés jamás) + giro de antebrazo en +Y
+      if (lArm) {
+        const qDelta = lArm.userData.restLocalQuat.clone().invert().multiply(lArm.quaternion);
+        const e = new THREE.Euler().setFromQuaternion(qDelta, 'XZY');
+        // En reposo lowerarm ya tiene +43.1° de flexión: [-41°, +104°] = rango total [2°, 147°]
+        e.x = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(e.x), -41, 104));
+        e.z = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(e.z), -6, 6));
+        e.y = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(e.y), -85, 85));
+        lArm.quaternion.copy(lArm.userData.restLocalQuat).multiply(new THREE.Quaternion().setFromEuler(e));
+        lArm.updateMatrixWorld(true);
+      }
+
+      // 5) Muñecas
+      const hand = this.bones[`hand_${s}`];
+      if (hand) {
+        const qDelta = hand.userData.restLocalQuat.clone().invert().multiply(hand.quaternion);
+        const e = new THREE.Euler().setFromQuaternion(qDelta, 'XYZ');
+        e.x = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(e.x), -70, 70));
+        e.y = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(e.y), -60, 60));
+        e.z = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(e.z), -40, 40));
+        hand.quaternion.copy(hand.userData.restLocalQuat).multiply(new THREE.Quaternion().setFromEuler(e));
+      }
+
+      // 6) Muslos / Caderas
+      const thigh = this.bones[`thigh_${s}`];
+      const calf = this.bones[`calf_${s}`];
+      const pel = this.bones.pelvis;
+      if (thigh && calf && pel) {
+        thigh.quaternion.copy(clampLocalTwistAroundY(thigh.userData.restLocalQuat, thigh.quaternion, -50, 55));
+        thigh.updateMatrixWorld(true);
+
+        const pHip = pel.worldToLocal(thigh.getWorldPosition(new THREE.Vector3()));
+        const pKnee = pel.worldToLocal(calf.getWorldPosition(new THREE.Vector3()));
+        const dir = pKnee.clone().sub(pHip);
+        const len = dir.length();
+        if (len > 1e-4) {
+          dir.divideScalar(len);
+          let corrected = false;
+          // Evitar cruzar piernas atravesándose entre sí cuando están bajas
+          if (dir.z < 0.20 && dir.y < -0.2 && sideSign * dir.x < -0.22) {
+            dir.x = sideSign * -0.22;
+            corrected = true;
+          }
+          if (corrected) {
+            dir.normalize();
+            const fixedKneeW = pel.localToWorld(pHip.clone().addScaledVector(dir, len));
+            aimBoneAtWorldPoint(thigh, calf, fixedKneeW);
+            thigh.quaternion.copy(clampLocalTwistAroundY(thigh.userData.restLocalQuat, thigh.quaternion, -50, 55));
+            thigh.updateMatrixWorld(true);
+          }
+        }
+      }
+
+      // 7) Rodillas: bisagra estricta hacia atrás [0°, 145°] (nunca se quiebra hacia adelante)
+      if (calf) {
+        const qDelta = calf.userData.restLocalQuat.clone().invert().multiply(calf.quaternion);
+        const e = new THREE.Euler().setFromQuaternion(qDelta, 'XZY');
+        e.x = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(e.x), -2, 145));
+        e.z = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(e.z), -5, 5));
+        e.y = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(e.y), -22, 22));
+        calf.quaternion.copy(calf.userData.restLocalQuat).multiply(new THREE.Quaternion().setFromEuler(e));
+        calf.updateMatrixWorld(true);
+      }
+
+      // 8) Tobillos
+      const foot = this.bones[`foot_${s}`];
+      if (foot) {
+        const qDelta = foot.userData.restLocalQuat.clone().invert().multiply(foot.quaternion);
+        const e = new THREE.Euler().setFromQuaternion(qDelta, 'XYZ');
+        e.x = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(e.x), -40, 55));
+        e.y = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(e.y), -28, 28));
+        e.z = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(e.z), -25, 25));
+        foot.quaternion.copy(foot.userData.restLocalQuat).multiply(new THREE.Quaternion().setFromEuler(e));
+      }
+    });
+
+    this.root.updateMatrixWorld(true);
   }
 
   updateClothingVisibility() {
@@ -1462,9 +1660,16 @@ let loadedAssets = null;
 const characters = [];
 let activeCharIdx = 0;
 let activeJointKey = 'hand_r';
+let activeControlId = 'dot_hand_r';
 let dotsVisible = true;
+let anatomicalLimitsEnabled = true;
 let flashlightEnabled = true;
 let flashlightPower = 100;
+
+const rotationDialEl = document.getElementById('rotationDial');
+const rotationDialKnob = document.getElementById('rotationDialKnob');
+let dialAngleRad = 0;
+let dialDragSession = null;
 
 const sceneProps = { bench: null, sphere: null };
 const dotElements = []; // { el, charIdx, spec, scenePropKey }
@@ -1511,17 +1716,22 @@ function redoAction() {
 }
 
 /**
- * Reconstruye los puntos negros minimalistas ● en la capa overlay para todos los personajes y objetos
+ * Reconstruye los círculos ● (mover) y triángulos ▲ (rotar) estilo Magic Poser
  */
 function rebuildControlDots() {
-  jointDotsLayer.innerHTML = '';
+  dotElements.forEach((d) => d.el.remove());
   dotElements.length = 0;
 
   characters.forEach((char, cIdx) => {
     CONTROL_DOT_SPECS.forEach((spec) => {
       const btn = document.createElement('div');
-      btn.className = `joint-dot${spec.isHip ? ' dot-hip' : ''}`;
-      btn.title = JOINT_LABELS[spec.bone] || spec.bone;
+      if (spec.shape === 'triangle') {
+        btn.className = 'joint-tri';
+        btn.innerHTML = '<svg viewBox="0 0 18 18"><polygon points="9,2 16,15 2,15"/></svg>';
+      } else {
+        btn.className = `joint-dot${spec.isHip ? ' dot-hip' : ''}`;
+      }
+      btn.title = spec.label || JOINT_LABELS[spec.bone] || spec.bone;
 
       btn.addEventListener('pointerdown', (e) => startDotDrag(e, { type: 'char', charIdx: cIdx, spec, el: btn }));
       jointDotsLayer.appendChild(btn);
@@ -1542,14 +1752,112 @@ function rebuildControlDots() {
   refreshDotSelectionClasses();
 }
 
+function getActiveTriangleDotEntry() {
+  return dotElements.find(
+    (d) => d.type === 'char' &&
+      d.charIdx === activeCharIdx &&
+      d.spec.id === activeControlId &&
+      d.spec.shape === 'triangle'
+  ) || null;
+}
+
 function refreshDotSelectionClasses() {
   dotElements.forEach((d) => {
     if (d.type === 'char') {
-      const isSel = d.charIdx === activeCharIdx && d.spec.bone === activeJointKey;
+      const isSel = d.charIdx === activeCharIdx && d.spec.id === activeControlId;
       d.el.classList.toggle('selected', isSel);
     }
   });
 }
+
+function updateKnobVisualOnDial() {
+  const r = 42;
+  const kx = 44 + Math.cos(dialAngleRad) * r;
+  const ky = 44 + Math.sin(dialAngleRad) * r;
+  rotationDialKnob.style.left = `${kx}px`;
+  rotationDialKnob.style.top = `${ky}px`;
+}
+updateKnobVisualOnDial();
+
+// Arrastre circular sobre el aro ↻ cuando un Triángulo ▲ está seleccionado
+function startDialSpin(e) {
+  const triEntry = getActiveTriangleDotEntry();
+  if (!triEntry) return;
+  e.preventDefault();
+  e.stopPropagation();
+
+  pushUndoSnapshot();
+  orbit.enabled = false;
+  rotationDialKnob.classList.add('dragging');
+
+  const rect = rotationDialEl.getBoundingClientRect();
+  const cx = rect.left + rect.width * 0.5;
+  const cy = rect.top + rect.height * 0.5;
+  const startAngle = Math.atan2(e.clientY - cy, e.clientX - cx);
+  dialAngleRad = startAngle;
+  updateKnobVisualOnDial();
+
+  const camForward = new THREE.Vector3();
+  camera.getWorldDirection(camForward);
+
+  dialDragSession = {
+    pointerId: e.pointerId,
+    cx,
+    cy,
+    lastAngle: startAngle,
+    charIdx: triEntry.charIdx,
+    spec: triEntry.spec,
+    camForward
+  };
+}
+
+rotationDialKnob.addEventListener('pointerdown', startDialSpin);
+rotationDialEl.querySelector('.rotation-dial-track').addEventListener('pointerdown', startDialSpin);
+
+window.addEventListener('pointermove', (e) => {
+  if (!dialDragSession || e.pointerId !== dialDragSession.pointerId) return;
+  const char = characters[dialDragSession.charIdx];
+  if (!char) return;
+
+  const curAngle = Math.atan2(e.clientY - dialDragSession.cy, e.clientX - dialDragSession.cx);
+  let delta = curAngle - dialDragSession.lastAngle;
+  if (delta > Math.PI) delta -= Math.PI * 2;
+  if (delta < -Math.PI) delta += Math.PI * 2;
+  dialDragSession.lastAngle = curAngle;
+  dialAngleRad = curAngle;
+  updateKnobVisualOnDial();
+
+  const { mode, bone } = dialDragSession.spec;
+  const targetBone = char.bones[bone];
+  if (!targetBone) return;
+
+  if (mode === 'rot_limb' || mode === 'rot_forearm') {
+    // Girar el brazo, antebrazo o muslo sobre su propio eje longitudinal (+Y local)
+    const qTwist = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), delta * 1.15);
+    targetBone.quaternion.multiply(qTwist);
+    targetBone.updateMatrixWorld(true);
+  } else {
+    // En cabeza, cuello o pecho: inclinar lateralmente en el plano de la cámara
+    const qRoll = new THREE.Quaternion().setFromAxisAngle(dialDragSession.camForward, -delta * 0.85);
+    targetBone.parent.updateMatrixWorld(true);
+    const qPar = targetBone.parent.getWorldQuaternion(new THREE.Quaternion());
+    const qCurW = targetBone.getWorldQuaternion(new THREE.Quaternion());
+    targetBone.quaternion.copy(qPar.invert().multiply(qRoll).multiply(qCurW));
+    targetBone.updateMatrixWorld(true);
+  }
+
+  char.applyAnatomicalLimits(anatomicalLimitsEnabled);
+  syncJointSlidersFromCurrent();
+});
+
+function endDialSpin(e) {
+  if (!dialDragSession || (e && e.pointerId !== dialDragSession.pointerId)) return;
+  rotationDialKnob.classList.remove('dragging');
+  dialDragSession = null;
+  orbit.enabled = true;
+}
+window.addEventListener('pointerup', endDialSpin);
+window.addEventListener('pointercancel', endDialSpin);
 
 function worldPointFromScreen(clientX, clientY, planeOrigin, planeNormal) {
   const rect = canvas.getBoundingClientRect();
@@ -1601,7 +1909,7 @@ function startDotDrag(e, dotInfo) {
   }
 
   const char = characters[dotInfo.charIdx];
-  selectJoint(dotInfo.charIdx, dotInfo.spec.bone);
+  selectJoint(dotInfo.charIdx, dotInfo.spec.bone, dotInfo.spec.id, dotInfo.spec.label);
   syncSidebarToActiveCharacter();
 
   char.root.updateMatrixWorld(true);
@@ -1654,9 +1962,8 @@ window.addEventListener('pointermove', (e) => {
 
   const char = characters[dragSession.charIdx];
   if (!char) return;
-  const { mode, side } = dragSession.spec;
+  const { mode, side, bone: specBone } = dragSession.spec;
 
-  // Con Shift presionado, mover verticalmente acerca/aleja el objetivo en profundidad respecto a la cámara
   if (e.shiftKey && (mode === 'hand_ik' || mode === 'foot_ik' || mode === 'pelvis' || mode === 'elbow' || mode === 'knee')) {
     dragSession.depthOffset += -dy * 0.0065;
   }
@@ -1700,19 +2007,42 @@ window.addEventListener('pointermove', (e) => {
   } else if (mode === 'knee') {
     const s = side;
     aimBoneAtWorldPoint(char.bones[`thigh_${s}`], char.bones[`calf_${s}`], targetWorld);
-  } else if (mode === 'thigh') {
+  } else if (mode === 'shoulder_shrug') {
+    // Encoger / adelantar el hombro con suavidad y tope anatómico estricto (NUNCA hunde el brazo!)
     const s = side;
-    aimBoneAtWorldPoint(char.bones[`thigh_${s}`], char.bones[`calf_${s}`], targetWorld);
-  } else if (mode === 'clavicle') {
-    const s = side;
-    aimBoneAtWorldPoint(char.bones[`clavicle_${s}`], char.bones[`upperarm_${s}`], targetWorld);
+    const signZ = s === 'l' ? 1 : -1;
+    const [curRx, curRy, curRz] = char.getBoneCharEulerDeg(`clavicle_${s}`);
+    const nextRz = curRz + (-dy * 0.22) * signZ;
+    const nextRy = curRy + (-dx * 0.20) * signZ;
+    char.setBoneCharEulerDeg(`clavicle_${s}`, curRx, nextRy, nextRz);
+  } else if (mode === 'rot_limb') {
+    // Triángulo ▲ de Brazo o Muslo: rotar el miembro alrededor del hombro/cadera en espacio de cámara
+    const limbBone = char.bones[specBone];
+    if (limbBone) {
+      const qH = new THREE.Quaternion().setFromAxisAngle(dragSession.camUp, dx * 0.009);
+      const qV = new THREE.Quaternion().setFromAxisAngle(dragSession.camRight, dy * 0.009);
+      const qDeltaW = qH.multiply(qV);
+      limbBone.parent.updateMatrixWorld(true);
+      const qPar = limbBone.parent.getWorldQuaternion(new THREE.Quaternion());
+      const qCurW = limbBone.getWorldQuaternion(new THREE.Quaternion());
+      limbBone.quaternion.copy(qPar.invert().multiply(qDeltaW).multiply(qCurW));
+      limbBone.updateMatrixWorld(true);
+    }
+  } else if (mode === 'rot_forearm') {
+    // Triángulo ▲ de Antebrazo: arrastrar horizontal gira palma/objeto (+Y); vertical flexiona codo (+X)
+    const fBone = char.bones[specBone];
+    if (fBone) {
+      const qTwist = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), dx * 0.014);
+      const qFlex = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -dy * 0.010);
+      fBone.quaternion.multiply(qFlex).multiply(qTwist);
+      fBone.updateMatrixWorld(true);
+    }
   } else if (mode === 'pelvis') {
     const p = char.bones.pelvis;
     p.parent.updateMatrixWorld(true);
     p.position.copy(p.parent.worldToLocal(targetWorld));
     char.root.updateMatrixWorld(true);
-  } else if (mode === 'head' || mode === 'neck') {
-    // Rotación intuitiva en espacio de cámara: arrastrar derecha/izq gira la mirada; arriba/abajo inclina el mentón
+  } else if (mode === 'rot_head' || mode === 'rot_neck') {
     const yawWorld = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), dx * 0.0085);
     const pitchWorld = new THREE.Quaternion().setFromAxisAngle(dragSession.camRight, dy * 0.0085);
     const qDeltaWorld = yawWorld.multiply(pitchWorld);
@@ -1725,10 +2055,14 @@ window.addEventListener('pointermove', (e) => {
       bone.quaternion.copy(qPar.invert().multiply(qFrac).multiply(qCurW));
       bone.updateMatrixWorld(true);
     };
-    applyWorldRotFraction(char.bones.neck_01, 0.35);
-    applyWorldRotFraction(char.bones.head, 0.70);
-  } else if (mode === 'chest') {
-    // Flexión suave repartida en las 3 vértebras del torso según dirección en pantalla
+    if (mode === 'rot_neck') {
+      applyWorldRotFraction(char.bones.neck_01, 0.75);
+      applyWorldRotFraction(char.bones.head, 0.30);
+    } else {
+      applyWorldRotFraction(char.bones.neck_01, 0.30);
+      applyWorldRotFraction(char.bones.head, 0.75);
+    }
+  } else if (mode === 'rot_chest') {
     const bendSide = new THREE.Quaternion().setFromAxisAngle(dragSession.camForward, -dx * 0.0045);
     const twistY = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), dx * 0.0045);
     const bendFwd = new THREE.Quaternion().setFromAxisAngle(dragSession.camRight, dy * 0.006);
@@ -1746,6 +2080,8 @@ window.addEventListener('pointermove', (e) => {
     });
   }
 
+  // Aplicar freno anatómico humano después de cada movimiento
+  char.applyAnatomicalLimits(anatomicalLimitsEnabled);
   syncJointSlidersFromCurrent();
 });
 
@@ -1760,9 +2096,10 @@ window.addEventListener('pointerup', endDotDrag);
 window.addEventListener('pointercancel', endDotDrag);
 
 /**
- * Proyecta los puntos ● 3D a coordenadas 2D de pantalla en cada frame
+ * Proyecta los círculos ●, triángulos ▲ y el aro de rotación ↻ a pantalla en cada frame
  */
 const tmpProj = new THREE.Vector3();
+const tmpEndProj = new THREE.Vector3();
 function updateControlDotsScreenPositions() {
   if (!dotsVisible) {
     jointDotsLayer.style.display = 'none';
@@ -1773,6 +2110,8 @@ function updateControlDotsScreenPositions() {
   const w = canvasPanel.clientWidth;
   const h = canvasPanel.clientHeight;
   if (w === 0 || h === 0) return;
+
+  let activeDialPos = null;
 
   dotElements.forEach((d) => {
     if (d.type === 'prop') {
@@ -1785,17 +2124,36 @@ function updateControlDotsScreenPositions() {
       tmpProj.y += 0.16;
     } else {
       const char = characters[d.charIdx];
-      const bone = char?.bones[d.spec.bone];
+      const posBoneName = d.spec.anchorBone || d.spec.bone;
+      const bone = char?.bones[posBoneName];
       if (!bone) {
         d.el.style.display = 'none';
         return;
       }
       bone.getWorldPosition(tmpProj);
-      // Pequeño offset hacia afuera del volumen corporal en espacio del personaje
+
+      // Si es un triángulo intermedio (mitad del brazo, antebrazo o muslo), interpolar entre inicio y fin del segmento
+      let screenRotDeg = 0;
+      if (d.spec.midTargetBone && char.bones[d.spec.midTargetBone]) {
+        char.bones[d.spec.midTargetBone].getWorldPosition(tmpEndProj);
+        const pStartScreen = tmpProj.clone().project(camera);
+        const pEndScreen = tmpEndProj.clone().project(camera);
+        const dxS = (pEndScreen.x - pStartScreen.x) * w;
+        const dyS = -(pEndScreen.y - pStartScreen.y) * h;
+        screenRotDeg = THREE.MathUtils.radToDeg(Math.atan2(dyS, dxS)) + 90;
+
+        tmpProj.lerp(tmpEndProj, d.spec.lerp || 0.5);
+      }
+
       if (d.spec.offset) {
         const off = new THREE.Vector3(d.spec.offset[0], d.spec.offset[1], d.spec.offset[2]);
         off.applyQuaternion(char.root.quaternion);
         tmpProj.add(off);
+      }
+
+      const svgEl = d.spec.shape === 'triangle' ? d.el.querySelector('svg') : null;
+      if (svgEl) {
+        svgEl.style.transform = `rotate(${Math.round(screenRotDeg)}deg)`;
       }
     }
 
@@ -1804,12 +2162,29 @@ function updateControlDotsScreenPositions() {
       d.el.style.display = 'none';
       return;
     }
-    d.el.style.display = 'block';
+    d.el.style.display = 'flex';
     const sx = (tmpProj.x * 0.5 + 0.5) * w;
     const sy = (-tmpProj.y * 0.5 + 0.5) * h;
     d.el.style.left = `${sx}px`;
     d.el.style.top = `${sy}px`;
+
+    if (
+      d.type === 'char' &&
+      d.charIdx === activeCharIdx &&
+      d.spec.id === activeControlId &&
+      d.spec.shape === 'triangle'
+    ) {
+      activeDialPos = { sx, sy };
+    }
   });
+
+  if (activeDialPos) {
+    rotationDialEl.style.display = 'block';
+    rotationDialEl.style.left = `${activeDialPos.sx}px`;
+    rotationDialEl.style.top = `${activeDialPos.sy}px`;
+  } else {
+    rotationDialEl.style.display = 'none';
+  }
 }
 
 // También permitir seleccionar haciendo clic directo sobre la piel del personaje
@@ -1817,7 +2192,7 @@ const clickRaycaster = new THREE.Raycaster();
 const downPt = new THREE.Vector2();
 canvas.addEventListener('pointerdown', (e) => downPt.set(e.clientX, e.clientY));
 canvas.addEventListener('pointerup', (e) => {
-  if (dragSession) return;
+  if (dragSession || dialDragSession) return;
   if (Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y) > 5) return;
 
   const rect = canvas.getBoundingClientRect();
@@ -1837,22 +2212,26 @@ canvas.addEventListener('pointerup', (e) => {
     const hitPt = hits[0].point;
     const owner = meshes.find((x) => x.mesh === hits[0].object)?.char;
     if (owner) {
-      // Buscar el hueso de control más cercano al punto tocado
-      let bestBone = 'spine_03';
+      let bestSpec = CONTROL_DOT_SPECS[0];
       let bestDist = Infinity;
       const bp = new THREE.Vector3();
+      const ep = new THREE.Vector3();
       CONTROL_DOT_SPECS.forEach((sp) => {
-        const b = owner.bones[sp.bone];
+        const b = owner.bones[sp.anchorBone || sp.bone];
         if (!b) return;
         b.getWorldPosition(bp);
+        if (sp.midTargetBone && owner.bones[sp.midTargetBone]) {
+          owner.bones[sp.midTargetBone].getWorldPosition(ep);
+          bp.lerp(ep, sp.lerp || 0.5);
+        }
         const dist = bp.distanceTo(hitPt);
         if (dist < bestDist) {
           bestDist = dist;
-          bestBone = sp.bone;
+          bestSpec = sp;
         }
       });
       const cIdx = characters.indexOf(owner);
-      selectJoint(cIdx >= 0 ? cIdx : 0, bestBone);
+      selectJoint(cIdx >= 0 ? cIdx : 0, bestSpec.bone, bestSpec.id, bestSpec.label);
       syncSidebarToActiveCharacter();
     }
   }
@@ -1861,13 +2240,21 @@ canvas.addEventListener('pointerup', (e) => {
 /* ==========================================================================
    SINCRONIZACIÓN CON EL PANEL LATERAL Y OBJETOS
    ========================================================================== */
-function selectJoint(charIdx, boneKey) {
+function selectJoint(charIdx, boneKey, controlId = null, customLabel = null) {
   if (characters.length === 0) return;
   activeCharIdx = Math.min(charIdx, characters.length - 1);
   activeJointKey = boneKey;
 
+  if (controlId) {
+    activeControlId = controlId;
+  } else {
+    const matching = CONTROL_DOT_SPECS.find((sp) => sp.bone === boneKey);
+    activeControlId = matching ? matching.id : null;
+  }
+
+  const labelText = customLabel || JOINT_LABELS[activeJointKey] || activeJointKey;
   document.getElementById('selectedJointBadge').textContent =
-    `${characters.length > 1 ? `[M${activeCharIdx + 1}] ` : ''}${JOINT_LABELS[activeJointKey] || activeJointKey}`;
+    `${characters.length > 1 ? `[M${activeCharIdx + 1}] ` : ''}${labelText}`;
 
   document.querySelectorAll('#jointQuickSelector .j-pill').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.joint === activeJointKey);
@@ -2192,7 +2579,8 @@ document.querySelectorAll('#jointQuickSelector .j-pill').forEach((btn) => {
     const ry = Number(document.getElementById('sliderRotY').value);
     const rz = Number(document.getElementById('sliderRotZ').value);
     c.setBoneCharEulerDeg(activeJointKey, rx, ry, rz);
-    document.getElementById(`valRot${axis}`).textContent = `${sl.value}°`;
+    c.applyAnatomicalLimits(anatomicalLimitsEnabled);
+    syncJointSlidersFromCurrent();
   });
 });
 
@@ -2232,10 +2620,24 @@ document.getElementById('btnMirrorPose').addEventListener('click', () => {
   showToast('⇄ Pose espejada');
 });
 
+document.getElementById('btnToggleLimits').addEventListener('click', () => {
+  anatomicalLimitsEnabled = !anatomicalLimitsEnabled;
+  const btn = document.getElementById('btnToggleLimits');
+  btn.classList.toggle('active', anatomicalLimitsEnabled);
+  btn.textContent = anatomicalLimitsEnabled ? '🔒 Freno Anatómico' : '🔓 Freno Libre';
+  if (anatomicalLimitsEnabled) {
+    characters.forEach((c) => c.applyAnatomicalLimits(true));
+    syncJointSlidersFromCurrent();
+    showToast('🔒 Freno anatómico activo (evita posturas irreales)');
+  } else {
+    showToast('🔓 Movimiento libre sin topes');
+  }
+});
+
 document.getElementById('btnToggleDots').addEventListener('click', () => {
   dotsVisible = !dotsVisible;
   document.getElementById('btnToggleDots').classList.toggle('active', dotsVisible);
-  showToast(dotsVisible ? '● Puntos de control visibles' : '👁️ Vista limpia (sin puntos)');
+  showToast(dotsVisible ? '● Controles visibles' : '👁️ Vista limpia (sin puntos)');
 });
 
 document.getElementById('btnToggleStudioBg').addEventListener('click', () => {
