@@ -79,11 +79,11 @@ const CONTROL_DOT_SPECS = [
 
 const BODY_PRESETS = {
   standard: { height: 100, muscle: 100, weight: 100, age: 100, head: 100 },
-  heroic:   { height: 108, muscle: 142, weight: 108, age: 104, head: 93 },
-  manga:    { height: 112, muscle: 96,  weight: 82,  age: 88,  head: 98 },
-  teen:     { height: 90,  muscle: 84,  weight: 86,  age: 68,  head: 108 },
-  heavy:    { height: 99,  muscle: 122, weight: 146, age: 108, head: 98 },
-  chibi:    { height: 76,  muscle: 82,  weight: 95,  age: 56,  head: 155 }
+  heroic:   { height: 107, muscle: 145, weight: 106, age: 102, head: 93 },
+  manga:    { height: 110, muscle: 95,  weight: 82,  age: 92,  head: 102 },
+  teen:     { height: 95,  muscle: 86,  weight: 88,  age: 65,  head: 106 },
+  heavy:    { height: 100, muscle: 124, weight: 145, age: 106, head: 98 },
+  chibi:    { height: 88,  muscle: 85,  weight: 96,  age: 58,  head: 148 }
 };
 
 // Ángulos adicionales de flexión de falanges sobre la mano relajada base (grados alrededor de +X local)
@@ -98,6 +98,24 @@ const HAND_POSES = {
 
 /* Biblioteca de Poses Cinemáticas (combinando columna natural + objetivos 3D IK exactos en metros) */
 const POSE_LIBRARY = {
+  neutral_stand: {
+    pelvisPos: [0, 0.874, 0.013],
+    rot: {
+      pelvis: [0, 0, 0],
+      spine_01: [0, 0, 0],
+      spine_02: [0, 0, 0],
+      spine_03: [0, 0, 0],
+      neck_01: [0, 0, 0],
+      head: [0, 0, 0]
+    },
+    ik: {
+      footR: [-0.11, 0.069, 0.02],
+      footL: [0.11, 0.069, 0.02],
+      handR: [-0.22, 0.87, 0.04],
+      handL: [0.22, 0.87, 0.04]
+    },
+    handL: 'relaxed', handR: 'relaxed'
+  },
   contrapposto: {
     pelvisPos: [-0.02, 0.865, 0.01],
     rot: {
@@ -1140,21 +1158,23 @@ class OrganicHumanCharacter {
     weights.gender_female = this.gender === 'female' ? 1.0 : 0.0;
     weights.gender_male = this.gender === 'male' ? 1.0 : 0.0;
 
+    const ag = this.morphs.age;
+    weights.age_child = ag < 100 ? THREE.MathUtils.clamp((100 - ag) / 52, 0, 0.88) : 0;
+    weights.age_old   = ag > 100 ? THREE.MathUtils.clamp((ag - 100) / 50, 0, 0.85) : 0;
+
     const h = this.morphs.height;
-    weights.height_short = h < 100 ? (100 - h) / 28 : 0;
-    weights.height_tall  = h > 100 ? (h - 100) / 25 : 0;
+    const rawShort = h < 100 ? (100 - h) / 30 : 0;
+    // Evitar doble encogimiento cuando age_child y height_short están activos juntos
+    weights.height_short = THREE.MathUtils.clamp(rawShort - weights.age_child * 0.45, 0, 0.78);
+    weights.height_tall  = h > 100 ? THREE.MathUtils.clamp((h - 100) / 28, 0, 0.85) : 0;
 
     const mu = this.morphs.muscle;
-    weights.muscle_min = mu < 100 ? (100 - mu) / 45 : 0;
-    weights.muscle_max = mu > 100 ? (mu - 100) / 50 : 0;
+    weights.muscle_min = mu < 100 ? THREE.MathUtils.clamp((100 - mu) / 45, 0, 0.95) : 0;
+    weights.muscle_max = mu > 100 ? THREE.MathUtils.clamp((mu - 100) / 50, 0, 1.0) : 0;
 
     const we = this.morphs.weight;
-    weights.weight_min = we < 100 ? (100 - we) / 40 : 0;
-    weights.weight_max = we > 100 ? (we - 100) / 50 : 0;
-
-    const ag = this.morphs.age;
-    weights.age_child = ag < 100 ? (100 - ag) / 50 : 0;
-    weights.age_old   = ag > 100 ? (ag - 100) / 50 : 0;
+    weights.weight_min = we < 100 ? THREE.MathUtils.clamp((100 - we) / 40, 0, 0.90) : 0;
+    weights.weight_max = we > 100 ? THREE.MathUtils.clamp((we - 100) / 50, 0, 0.95) : 0;
 
     if (this.gender === 'female') {
       weights.proportions_ideal = 0.28;
@@ -2495,13 +2515,20 @@ document.querySelectorAll('#posePresetGrid .pose-chip').forEach((chip) => {
   });
 });
 
-document.getElementById('btnResetPose').addEventListener('click', () => {
+function resetActiveCharacterToNeutralStand() {
   const c = characters[activeCharIdx];
   if (!c) return;
   pushUndoSnapshot();
-  c.applyPosePreset('contrapposto');
+  c.applyPosePreset('neutral_stand');
+  document.querySelectorAll('#posePresetGrid .pose-chip').forEach((el) => {
+    el.classList.toggle('active', el.dataset.pose === 'neutral_stand');
+  });
   syncSidebarToActiveCharacter();
-});
+  showToast('↺ Figura restablecida (parada neutra sin pose)');
+}
+
+document.getElementById('btnResetPose').addEventListener('click', resetActiveCharacterToNeutralStand);
+document.getElementById('btnResetFigureFloating').addEventListener('click', resetActiveCharacterToNeutralStand);
 
 // Poses Guardadas Personalizadas
 const SAVED_POSES_KEY = 'rooster_poser3d_saved_poses_v2';
@@ -2989,11 +3016,43 @@ if (window.ResizeObserver && canvasPanel) {
 }
 handleResize();
 
+// Convierte morphAttributes cuantizados (Int16/Int8 normalizados) a Float32 puro en metros
+function normalizeMorphAttributesToFloat32(rootObj) {
+  rootObj.traverse((node) => {
+    const geom = node.geometry;
+    if (!geom || !geom.morphAttributes) return;
+    Object.keys(geom.morphAttributes).forEach((attrName) => {
+      const list = geom.morphAttributes[attrName];
+      if (!Array.isArray(list)) return;
+      for (let i = 0; i < list.length; i++) {
+        const attr = list[i];
+        if (!attr || attr.array instanceof Float32Array) continue;
+        const src = attr.array;
+        const dst = new Float32Array(src.length);
+        let scale = 1;
+        if (attr.normalized) {
+          if (src instanceof Int16Array) scale = 1 / 32767;
+          else if (src instanceof Uint16Array) scale = 1 / 65535;
+          else if (src instanceof Int8Array) scale = 1 / 127;
+          else if (src instanceof Uint8Array) scale = 1 / 255;
+        }
+        for (let k = 0; k < src.length; k++) {
+          dst[k] = src[k] * scale;
+        }
+        list[i] = new THREE.BufferAttribute(dst, attr.itemSize, false);
+      }
+    });
+  });
+}
+
 // Carga de Modelos 3D Orgánicos (CC0-1.0)
 async function initHumanAssets() {
   const gltfLoader = new GLTFLoader();
   const loadGLB = (url) => new Promise((resolve, reject) => {
-    gltfLoader.load(url, (gltf) => resolve(gltf.scene), undefined, reject);
+    gltfLoader.load(url, (gltf) => {
+      normalizeMorphAttributesToFloat32(gltf.scene);
+      resolve(gltf.scene);
+    }, undefined, reject);
   });
 
   try {
