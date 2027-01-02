@@ -3016,7 +3016,7 @@ if (window.ResizeObserver && canvasPanel) {
 }
 handleResize();
 
-// Convierte morphAttributes cuantizados (Int16/Int8 normalizados) a Float32 puro en metros
+// Convierte morphAttributes cuantizados (incluyendo InterleavedBufferAttribute con byteStride=8) a Float32 puro en metros
 function normalizeMorphAttributesToFloat32(rootObj) {
   rootObj.traverse((node) => {
     const geom = node.geometry;
@@ -3026,20 +3026,19 @@ function normalizeMorphAttributesToFloat32(rootObj) {
       if (!Array.isArray(list)) return;
       for (let i = 0; i < list.length; i++) {
         const attr = list[i];
-        if (!attr || attr.array instanceof Float32Array) continue;
-        const src = attr.array;
-        const dst = new Float32Array(src.length);
-        let scale = 1;
-        if (attr.normalized) {
-          if (src instanceof Int16Array) scale = 1 / 32767;
-          else if (src instanceof Uint16Array) scale = 1 / 65535;
-          else if (src instanceof Int8Array) scale = 1 / 127;
-          else if (src instanceof Uint8Array) scale = 1 / 255;
+        if (!attr) continue;
+        if (!attr.isInterleavedBufferAttribute && attr.array instanceof Float32Array) continue;
+        const count = attr.count;
+        const itemSize = attr.itemSize;
+        const dst = new Float32Array(count * itemSize);
+        for (let v = 0; v < count; v++) {
+          const base = v * itemSize;
+          dst[base] = attr.getX(v);
+          if (itemSize >= 2) dst[base + 1] = attr.getY(v);
+          if (itemSize >= 3) dst[base + 2] = attr.getZ(v);
+          if (itemSize >= 4) dst[base + 3] = attr.getW(v);
         }
-        for (let k = 0; k < src.length; k++) {
-          dst[k] = src[k] * scale;
-        }
-        list[i] = new THREE.BufferAttribute(dst, attr.itemSize, false);
+        list[i] = new THREE.BufferAttribute(dst, itemSize, false);
       }
     });
   });
