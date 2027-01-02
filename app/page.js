@@ -152,7 +152,7 @@ export default function Home() {
                   </div>
                 </div>
                 <p style={{ color: '#d1d5db', lineHeight: '1.6', fontSize: '0.96rem', margin: 0 }}>
-                  Nuestra web incluye herramientas interactivas exclusivas para practicar en casa: modelo de cabeza 3D con luz direccional, referencias anatómicas desde múltiples ángulos, extractor de paletas y más.
+                  Nuestra web incluye herramientas interactivas exclusivas para practicar en casa: muñeco posador 3D articulado (hombre/mujer y accesorios), cabeza de Asaro 3D con luz direccional, referencias anatómicas desde múltiples ángulos y estudio de color.
                 </p>
               </div>
               <div>

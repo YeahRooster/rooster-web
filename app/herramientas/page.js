@@ -1,20 +1,22 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { Box, Palette, Sun, Maximize2, Minimize2 } from 'lucide-react';
+import { Box, Palette, Sun, User, Maximize2, Minimize2 } from 'lucide-react';
 import styles from './page.module.css';
 
 export default function HerramientasPage() {
     const { user } = useAuth();
-    const [activeTool, setActiveTool] = useState('anatomy'); // 'anatomy' | 'color' | 'asaro'
+    const [activeTool, setActiveTool] = useState('anatomy'); // 'anatomy' | 'poser' | 'color' | 'asaro'
     const [isFullscreen, setIsFullscreen] = useState(false);
 
-    // Permitir acceso directo vía URL: ?tool=color o ?tool=asaro o ?tool=anatomy
+    // Permitir acceso directo vía URL: ?tool=poser o ?tool=color o ?tool=asaro o ?tool=anatomy
     useEffect(() => {
         if (typeof window !== 'undefined') {
             const params = new URLSearchParams(window.location.search);
             const tool = params.get('tool');
-            if (tool === 'color' || tool === 'colores' || tool === 'paleta') {
+            if (tool === 'poser' || tool === 'posador' || tool === 'muneco' || tool === 'figura') {
+                setActiveTool('poser');
+            } else if (tool === 'color' || tool === 'colores' || tool === 'paleta') {
                 setActiveTool('color');
             } else if (tool === 'asaro' || tool === 'iluminacion' || tool === 'luz') {
                 setActiveTool('asaro');
@@ -61,6 +63,7 @@ export default function HerramientasPage() {
     };
 
     const anatomyIframeSrc = `/angleref/index.html?v=20261029m1${user?.role ? `&role=${encodeURIComponent(user.role)}` : ''}`;
+    const poserIframeSrc = `/poser-studio/index.html?v=20270102v1`;
     const colorIframeSrc = `/color-palette/index.html?v=20261020m4`;
     const asaroIframeSrc = `/asaro-studio/index.html?v=20261029m1`;
 
@@ -69,6 +72,11 @@ export default function HerramientasPage() {
             title: 'Estudio Anatómico 3D & Referencias de Ángulo',
             badge: isUnlimited ? getRoleBadgeText() : 'Modo Libre · 3 búsquedas diarias',
             badgeClass: isUnlimited ? styles.studentBadge : styles.freeBadge
+        },
+        poser: {
+            title: 'Posador 3D Rooster · Figura Humana, Formas y Objetos',
+            badge: 'Posador 3D Interactivo · Acceso Libre',
+            badgeClass: styles.freeCreativeBadge
         },
         color: {
             title: 'Estudio de Color Rooster',
@@ -101,13 +109,23 @@ export default function HerramientasPage() {
 
                     <button
                         type="button"
+                        className={`${styles.toolTab} ${activeTool === 'poser' ? styles.toolTabActive : ''}`}
+                        onClick={() => handleSelectTool('poser')}
+                        title="Posador 3D: Muñeco articulado Hombre/Mujer, proporciones, objetos (linterna, espada, arma) y escorzo"
+                    >
+                        <User size={16} className={styles.tabIcon} />
+                        <span className={styles.tabLabel}>Posador 3D</span>
+                        <span className={styles.newPill}>Nuevo</span>
+                    </button>
+
+                    <button
+                        type="button"
                         className={`${styles.toolTab} ${activeTool === 'asaro' ? styles.toolTabActive : ''}`}
                         onClick={() => handleSelectTool('asaro')}
                         title="Cabeza de Asaro 3D: Planos del rostro, luz direccional 360° y valores tonales"
                     >
                         <Sun size={16} className={styles.tabIcon} />
                         <span className={styles.tabLabel}>Cabeza de Asaro 3D</span>
-                        <span className={styles.newPill}>Nuevo</span>
                     </button>
 
                     <button
@@ -151,6 +169,15 @@ export default function HerramientasPage() {
                         src={anatomyIframeSrc}
                         className={styles.nativeFrame}
                         title="Estudio Anatómico 3D Rooster"
+                        allow="clipboard-write; fullscreen"
+                    />
+                </div>
+
+                <div className={`${styles.toolFramePane} ${activeTool === 'poser' ? styles.paneVisible : styles.paneHidden}`}>
+                    <iframe
+                        src={poserIframeSrc}
+                        className={styles.nativeFrame}
+                        title="Posador 3D Rooster"
                         allow="clipboard-write; fullscreen"
                     />
                 </div>
