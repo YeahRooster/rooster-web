@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20270102v1">
+  <link rel="stylesheet" href="style.css?v=20270102v2">
 
   <script type="importmap">
   {
@@ -30,7 +30,7 @@
           Posador 3D Rooster
           <span class="brand-badge">FIGURA HUMANA</span>
         </h1>
-        <p class="brand-sub">Maniquí articulado Hombre/Mujer, proporciones, objetos y escorzo</p>
+        <p class="brand-sub">Arrastrá cualquier punto del cuerpo para posarlo al instante</p>
       </div>
     </div>
 
@@ -59,7 +59,7 @@
         <span>🖼️</span>
         <span class="action-label">Foto Ref.</span>
       </button>
-      <button type="button" id="btnCapture" class="btn-header-action btn-capture-primary" title="Descargar imagen limpia en PNG HD (sin aros)">
+      <button type="button" id="btnCapture" class="btn-header-action btn-capture-primary" title="Descargar imagen limpia en PNG HD">
         <span>📷</span>
         <span class="action-label">Capturar PNG</span>
       </button>
@@ -77,23 +77,29 @@
         <div class="canvas-panel" id="canvasPanel">
           <canvas id="poserCanvas"></canvas>
 
-          <!-- Floating Top Toolbar (Gizmo Mode & Quick Pose Helpers) -->
+          <!-- Clean Magic Poser Joint Control Dots Overlay (No XYZ lines!) -->
+          <div class="joint-dots-layer" id="jointDotsLayer"></div>
+
+          <!-- Loading Overlay while sculpted human model initializes -->
+          <div class="loading-overlay" id="loadingOverlay">
+            <div class="loading-spinner"></div>
+            <span>Cargando figura humana 3D...</span>
+          </div>
+
+          <!-- Minimalist Floating Bar -->
           <div class="floating-gizmo-bar">
-            <button type="button" class="gizmo-btn active" id="btnModeRotate" title="Rotar articulación (Tecla R)">
-              ↻ Rotar (R)
-            </button>
-            <button type="button" class="gizmo-btn" id="btnModeTranslate" title="Mover cuerpo u objeto en el espacio (Tecla G)">
-              ✥ Mover Cuerpo (G)
-            </button>
-            <span class="gizmo-divider"></span>
             <button type="button" class="gizmo-btn" id="btnSnapFloor" title="Apoyar los pies exactamente sobre el piso">
               ⤓ Apoyar al Piso
             </button>
             <button type="button" class="gizmo-btn" id="btnMirrorPose" title="Invertir la pose de izquierda a derecha">
               ⇄ Espejar
             </button>
-            <button type="button" class="gizmo-btn" id="btnToggleGizmo" title="Ocultar o mostrar aros 3D para dibujar cómodo (Tecla H)">
-              👁️ Aros
+            <span class="gizmo-divider"></span>
+            <button type="button" class="gizmo-btn active" id="btnToggleDots" title="Mostrar u ocultar puntos de control (Tecla H)">
+              ● Puntos
+            </button>
+            <button type="button" class="gizmo-btn" id="btnToggleStudioBg" title="Alternar entre estudio claro (estilo Magic Poser) y estudio oscuro">
+              ☀️ Fondo Claro
             </button>
           </div>
 
@@ -103,8 +109,8 @@
           <!-- Telemetry / Selected Joint Badge -->
           <div class="telemetry-badges">
             <div class="badge-item">
-              <span class="badge-label">Seleccionado</span>
-              <span class="badge-val" id="selectedJointBadge">Pecho / Torso</span>
+              <span class="badge-label">Parte Activa</span>
+              <span class="badge-val" id="selectedJointBadge">Mano Derecha</span>
             </div>
             <div class="badge-item">
               <span class="badge-label">Lente (Escorzo)</span>
@@ -114,7 +120,7 @@
 
           <!-- Bottom Floating Help -->
           <div class="canvas-help-pill">
-            <span>🖱️ Tocá cualquier parte del muñeco para rotarla · Arrastrá afuera para girar cámara · Rueda para zoom</span>
+            <span>🖱️ Arrastrá cualquier punto negro ● para mover manos, pies, torso o cabeza · Shift + arrastrar mueve en profundidad</span>
           </div>
 
           <!-- Zoom Controls -->
@@ -181,7 +187,7 @@
              ================================================================ -->
         <div class="tab-pane active" id="tab-pose">
 
-          <!-- Quick Gender Switch ALWAYS visible on top of Pose tab too for convenience -->
+          <!-- Quick Gender Switch -->
           <div class="control-card">
             <div class="card-header">
               <span class="card-title">Género del Muñeco Activo</span>
@@ -196,7 +202,7 @@
           <div class="control-card">
             <div class="card-header">
               <span class="card-title">Biblioteca de Poses (1 Clic)</span>
-              <button type="button" class="btn-mini-link" id="btnResetPose"> Pose Base</button>
+              <button type="button" class="btn-mini-link" id="btnResetPose">Pose Base</button>
             </div>
             <div class="pose-grid" id="posePresetGrid">
               <button type="button" class="pose-chip active" data-pose="contrapposto">🧍 Natural</button>
@@ -223,59 +229,59 @@
             </div>
           </div>
 
-          <!-- Selected Joint Inspector & Quick Selector -->
+          <!-- Fine Rotation Sliders for Selected Part (Optional fine adjustment) -->
           <div class="control-card">
             <div class="card-header">
-              <span class="card-title">Articulación Seleccionada</span>
+              <span class="card-title">Ajuste Fino de Parte Seleccionada</span>
               <button type="button" class="btn-mini-link" id="btnResetJoint">Reset Parte</button>
             </div>
 
             <div class="joint-quick-selector" id="jointQuickSelector">
               <button type="button" class="j-pill" data-joint="head">Cabeza</button>
-              <button type="button" class="j-pill" data-joint="neck">Cuello</button>
-              <button type="button" class="j-pill active" data-joint="chest">Pecho</button>
-              <button type="button" class="j-pill" data-joint="abdomen">Cintura</button>
-              <button type="button" class="j-pill" data-joint="hips">Cadera (Raíz)</button>
-              <button type="button" class="j-pill" data-joint="clavicleR">Clavícula D</button>
-              <button type="button" class="j-pill" data-joint="clavicleL">Clavícula I</button>
-              <button type="button" class="j-pill" data-joint="shoulderR">Hombro D</button>
-              <button type="button" class="j-pill" data-joint="shoulderL">Hombro I</button>
-              <button type="button" class="j-pill" data-joint="elbowR">Codo D</button>
-              <button type="button" class="j-pill" data-joint="elbowL">Codo I</button>
-              <button type="button" class="j-pill" data-joint="wristR">Muñeca D</button>
-              <button type="button" class="j-pill" data-joint="wristL">Muñeca I</button>
-              <button type="button" class="j-pill" data-joint="hipR">Muslo D</button>
-              <button type="button" class="j-pill" data-joint="hipL">Muslo I</button>
-              <button type="button" class="j-pill" data-joint="kneeR">Rodilla D</button>
-              <button type="button" class="j-pill" data-joint="kneeL">Rodilla I</button>
-              <button type="button" class="j-pill" data-joint="ankleR">Tobillo D</button>
-              <button type="button" class="j-pill" data-joint="ankleL">Tobillo I</button>
-              <button type="button" class="j-pill" data-joint="toeR">Dedos Pie D</button>
-              <button type="button" class="j-pill" data-joint="toeL">Dedos Pie I</button>
+              <button type="button" class="j-pill" data-joint="neck_01">Cuello</button>
+              <button type="button" class="j-pill" data-joint="spine_03">Pecho</button>
+              <button type="button" class="j-pill" data-joint="spine_01">Cintura</button>
+              <button type="button" class="j-pill" data-joint="pelvis">Cadera</button>
+              <button type="button" class="j-pill" data-joint="clavicle_r">Hombro Sup D</button>
+              <button type="button" class="j-pill" data-joint="clavicle_l">Hombro Sup I</button>
+              <button type="button" class="j-pill" data-joint="upperarm_r">Brazo D</button>
+              <button type="button" class="j-pill" data-joint="upperarm_l">Brazo I</button>
+              <button type="button" class="j-pill" data-joint="lowerarm_r">Codo D</button>
+              <button type="button" class="j-pill" data-joint="lowerarm_l">Codo I</button>
+              <button type="button" class="j-pill active" data-joint="hand_r">Mano D</button>
+              <button type="button" class="j-pill" data-joint="hand_l">Mano I</button>
+              <button type="button" class="j-pill" data-joint="thigh_r">Muslo D</button>
+              <button type="button" class="j-pill" data-joint="thigh_l">Muslo I</button>
+              <button type="button" class="j-pill" data-joint="calf_r">Rodilla D</button>
+              <button type="button" class="j-pill" data-joint="calf_l">Rodilla I</button>
+              <button type="button" class="j-pill" data-joint="foot_r">Pie D</button>
+              <button type="button" class="j-pill" data-joint="foot_l">Pie I</button>
+              <button type="button" class="j-pill" data-joint="ball_r">Dedos Pie D</button>
+              <button type="button" class="j-pill" data-joint="ball_l">Dedos Pie I</button>
             </div>
 
             <div class="slider-group">
               <div class="slider-row">
-                <label>Flexión / Adelante-Atrás (X)</label>
+                <label>Adelante / Atrás</label>
                 <span class="slider-val" id="valRotX">0°</span>
               </div>
-              <input type="range" id="sliderRotX" min="-175" max="175" step="1" value="0">
+              <input type="range" id="sliderRotX" min="-160" max="160" step="1" value="0">
             </div>
 
             <div class="slider-group">
               <div class="slider-row">
-                <label>Giro / Torsión (Y)</label>
+                <label>Giro / Torsión</label>
                 <span class="slider-val" id="valRotY">0°</span>
               </div>
-              <input type="range" id="sliderRotY" min="-175" max="175" step="1" value="0">
+              <input type="range" id="sliderRotY" min="-160" max="160" step="1" value="0">
             </div>
 
             <div class="slider-group">
               <div class="slider-row">
-                <label>Inclinación Lateral (Z)</label>
+                <label>Inclinación Lateral</label>
                 <span class="slider-val" id="valRotZ">0°</span>
               </div>
-              <input type="range" id="sliderRotZ" min="-175" max="175" step="1" value="0">
+              <input type="range" id="sliderRotZ" min="-160" max="160" step="1" value="0">
             </div>
           </div>
 
@@ -339,40 +345,40 @@
 
           <div class="control-card">
             <div class="card-header">
-              <span class="card-title">Darle Forma (Proporciones)</span>
+              <span class="card-title">Darle Forma (Proporciones Reales)</span>
               <button type="button" class="btn-mini-link" id="btnResetMorphs">Reset Forma</button>
             </div>
 
             <div class="slider-group">
               <div class="slider-row">
-                <label>Altura / Largo Piernas</label>
+                <label>Altura Corporal</label>
                 <span class="slider-val" id="valMorphHeight">100%</span>
               </div>
-              <input type="range" id="sliderMorphHeight" min="75" max="130" step="1" value="100">
+              <input type="range" id="sliderMorphHeight" min="75" max="125" step="1" value="100">
             </div>
 
             <div class="slider-group">
               <div class="slider-row">
-                <label>Ancho de Hombros</label>
-                <span class="slider-val" id="valMorphShoulders">100%</span>
+                <label>Definición Muscular</label>
+                <span class="slider-val" id="valMorphMuscle">100%</span>
               </div>
-              <input type="range" id="sliderMorphShoulders" min="75" max="140" step="1" value="100">
+              <input type="range" id="sliderMorphMuscle" min="60" max="150" step="1" value="100">
             </div>
 
             <div class="slider-group">
               <div class="slider-row">
-                <label>Ancho de Caderas</label>
-                <span class="slider-val" id="valMorphHips">100%</span>
+                <label>Contextura / Peso</label>
+                <span class="slider-val" id="valMorphWeight">100%</span>
               </div>
-              <input type="range" id="sliderMorphHips" min="75" max="140" step="1" value="100">
+              <input type="range" id="sliderMorphWeight" min="65" max="150" step="1" value="100">
             </div>
 
             <div class="slider-group">
               <div class="slider-row">
-                <label>Volumen / Musculatura</label>
-                <span class="slider-val" id="valMorphBulk">100%</span>
+                <label>Edad / Proporción Juvenil</label>
+                <span class="slider-val" id="valMorphAge">100%</span>
               </div>
-              <input type="range" id="sliderMorphBulk" min="72" max="145" step="1" value="100">
+              <input type="range" id="sliderMorphAge" min="55" max="125" step="1" value="100">
             </div>
 
             <div class="slider-group">
@@ -380,24 +386,24 @@
                 <label>Tamaño de Cabeza (Canon)</label>
                 <span class="slider-val" id="valMorphHead">100%</span>
               </div>
-              <input type="range" id="sliderMorphHead" min="75" max="165" step="1" value="100">
+              <input type="range" id="sliderMorphHead" min="80" max="160" step="1" value="100">
             </div>
           </div>
 
           <div class="control-card">
             <div class="card-header">
-              <span class="card-title">Acabado y Guías de Dibujo</span>
+              <span class="card-title">Acabado del Modelo</span>
             </div>
             <div class="body-preset-grid" id="materialGrid">
-              <button type="button" class="pose-chip active" data-mat="clay">🗿 Arcilla Mate</button>
-              <button type="button" class="pose-chip" data-mat="wood">🪵 Madera</button>
-              <button type="button" class="pose-chip" data-mat="anatomy">🎨 Bicolor Estudio</button>
+              <button type="button" class="pose-chip active" data-mat="magic">🗿 Gris Estudio (Magic)</button>
+              <button type="button" class="pose-chip" data-mat="realistic">🧑 Piel Natural</button>
+              <button type="button" class="pose-chip" data-mat="clay">🪵 Escultura Cálida</button>
               <button type="button" class="pose-chip" data-mat="silhouette">⬛ Silueta Negra</button>
             </div>
 
             <label class="toggle-row" style="margin-top:12px;">
-              <input type="checkbox" id="chkShowGuides" checked>
-              <span>Mostrar cruz del rostro y líneas centrales (torso/pelvis)</span>
+              <input type="checkbox" id="chkShowClothing" checked>
+              <span>Mostrar ropa deportiva de estudio (short / top)</span>
             </label>
           </div>
 
@@ -498,7 +504,7 @@
             <div class="card-header">
               <span class="card-title">Objetos de Apoyo en Escena</span>
             </div>
-            <p class="card-hint">Podés tocarlos en el escenario y moverlos con el botón "Mover (G)".</p>
+            <p class="card-hint">Arrastrá su punto ● en pantalla para acomodarlos.</p>
             <div class="pose-grid" style="margin-top:8px;">
               <button type="button" class="pose-chip" id="btnToggleBench">📦 Banco / Cubo (Sentarse)</button>
               <button type="button" class="pose-chip" id="btnToggleSphere">⚪ Esfera de Volumen</button>
@@ -553,9 +559,9 @@
             <div class="slider-group">
               <div class="slider-row">
                 <label>Altura de Luz (Elevación)</label>
-                <span class="slider-val" id="valLightEl">48°</span>
+                <span class="slider-val" id="valLightEl">52°</span>
               </div>
-              <input type="range" id="sliderLightEl" min="-15" max="90" step="1" value="48">
+              <input type="range" id="sliderLightEl" min="-15" max="90" step="1" value="52">
             </div>
 
             <div class="slider-group">
@@ -569,9 +575,9 @@
             <div class="slider-group">
               <div class="slider-row">
                 <label>Luz Ambiente / Relleno</label>
-                <span class="slider-val" id="valAmbInt">55%</span>
+                <span class="slider-val" id="valAmbInt">65%</span>
               </div>
-              <input type="range" id="sliderAmbInt" min="5" max="150" step="5" value="55">
+              <input type="range" id="sliderAmbInt" min="5" max="150" step="5" value="65">
             </div>
 
             <label class="toggle-row" style="margin-top:8px;">
@@ -592,6 +598,6 @@
 
   </main>
 
-  <script type="module" src="app.js?v=20270102v1"></script>
+  <script type="module" src="app.js?v=20270102v2"></script>
 </body>
 </html>

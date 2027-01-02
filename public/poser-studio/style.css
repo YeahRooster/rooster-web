@@ -236,6 +236,101 @@ html, body {
   display: block;
 }
 
+/* ==========================================================================
+   MAGIC POSER CLEAN JOINT DOTS OVERLAY (NO XYZ CLUTTER LINES!)
+   ========================================================================== */
+.joint-dots-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 7;
+}
+
+.joint-dot {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  margin-left: -6.5px;
+  margin-top: -6.5px;
+  border-radius: 50%;
+  background: rgba(15, 18, 25, 0.88);
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+  cursor: grab;
+  transition: transform 0.1s ease, background-color 0.1s ease, border-color 0.1s ease;
+  touch-action: none;
+}
+
+/* Área táctil invisible más amplia para que sea súper fácil agarrar cada punto */
+.joint-dot::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+}
+
+.joint-dot.dot-hip {
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  margin-top: -8px;
+}
+
+.joint-dot:hover {
+  transform: scale(1.28);
+  background: #11151e;
+  border-color: var(--yellow);
+  box-shadow: 0 0 10px rgba(255, 213, 0, 0.65);
+  z-index: 3;
+}
+
+.joint-dot.selected {
+  background: var(--yellow);
+  border-color: #11151e;
+  box-shadow: 0 0 0 2px rgba(255, 213, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.5);
+  z-index: 2;
+}
+
+.joint-dot.dragging {
+  cursor: grabbing;
+  transform: scale(1.35);
+  background: var(--yellow);
+  border-color: #000;
+  z-index: 4;
+}
+
+/* Loading Overlay */
+.loading-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(14, 18, 26, 0.72);
+  backdrop-filter: blur(6px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  z-index: 14;
+  color: var(--text-main);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.loading-spinner {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.16);
+  border-top-color: var(--yellow);
+  animation: roosterSpin 0.75s linear infinite;
+}
+
+@keyframes roosterSpin {
+  to { transform: rotate(360deg); }
+}
+
 /* Floating Gizmo Bar */
 .floating-gizmo-bar {
   position: absolute;

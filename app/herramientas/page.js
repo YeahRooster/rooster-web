@@ -63,7 +63,7 @@ export default function HerramientasPage() {
     };
 
     const anatomyIframeSrc = `/angleref/index.html?v=20261029m1${user?.role ? `&role=${encodeURIComponent(user.role)}` : ''}`;
-    const poserIframeSrc = `/poser-studio/index.html?v=20270102v1`;
+    const poserIframeSrc = `/poser-studio/index.html?v=20270102v2`;
     const colorIframeSrc = `/color-palette/index.html?v=20261020m4`;
     const asaroIframeSrc = `/asaro-studio/index.html?v=20261029m1`;
 
